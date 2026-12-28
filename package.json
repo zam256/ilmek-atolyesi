@@ -1,0 +1,98 @@
+{
+  "name": "ilmek-atolyesi",
+  "private": true,
+  "version": "1.0.0",
+  "desktopName": "ilmek-atolyesi.desktop",
+  "description": "Alpha ve Normal arkadaş bilekliği şablon stüdyosu",
+  "homepage": "https://github.com/zam256/ilmek-atolyesi",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zam256/ilmek-atolyesi.git"
+  },
+  "author": {
+    "name": "zam256",
+    "email": "zam256@users.noreply.github.com"
+  },
+  "type": "module",
+  "main": "electron/main.mjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "start": "electron . --ozone-platform-hint=auto --class=ilmek-atolyesi",
+    "dev:electron": "ILMEK_DEV_URL=http://localhost:5173 electron . --ozone-platform-hint=auto --class=ilmek-atolyesi",
+    "test:electron": "ILMEK_SMOKE_TEST=1 electron .",
+    "build:electron": "npm run build && electron-builder --publish never",
+    "build:dir": "npm run build && electron-builder --dir --publish never",
+    "build:linux": "npm run build && electron-builder --linux --publish never",
+    "build:win": "npm run build && electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "com.zam256.ilmek-atolyesi",
+    "productName": "Ilmek Atolyesi",
+    "artifactName": "ilmek-atolyesi-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "public/icon.png",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "executableName": "ilmek-atolyesi",
+      "syncDesktopName": true,
+      "category": "Graphics;Utility",
+      "icon": "public/icon.png",
+      "maintainer": "zam256",
+      "desktop": {
+        "entry": {
+          "Name": "İlmek Atölyesi",
+          "Comment": "Alpha ve Normal arkadaş bilekliği şablon stüdyosu",
+          "StartupWMClass": "ilmek-atolyesi"
+        }
+      }
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "public/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans": "^6.0.1",
+    "@fontsource/jetbrains-mono": "^6.0.1",
+    "@fontsource/space-grotesk": "^6.0.1",
+    "dexie": "^4.0.11",
+    "lucide-react": "^0.511.0",
+    "modern-gif": "^2.0.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zundo": "^2.3.0",
+    "zustand": "^5.0.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.7",
+    "@types/node": "^22.15.21",
+    "@types/react": "^19.1.5",
+    "@types/react-dom": "^19.1.5",
+    "@vitejs/plugin-react": "^4.5.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "tailwindcss": "^4.1.7",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

@@ -1,0 +1,1167 @@
+import { create } from 'zustand';
+import { temporal } from 'zundo';
+import type {
+  AlphaDiagramStyle,
+  AlphaPatternData,
+  AlphaTool,
+  BraceletProject,
+  ColorSwatch,
+  NormalKnotType,
+  NormalPatternData,
+  NormalSymmetryMode,
+  NormalTool,
+  PatternType,
+  SaveStatus,
+  StudioTabId,
+  ThemeMode,
+} from '../types/bracelet';
+import { clonePaletteSwatches, getPaletteById, getSwatchLetter } from '../data/palettes';
+import { cloneProject, createStarterPresets } from '../data/presets';
+import {
+  autoSolveNormalFromPixels,
+  extractNormalTargetGrid,
+  solveNormalKnotsForStrings,
+} from '../core/normalSolver';
+import {
+  deleteProject as dbDeleteProject,
+  duplicateProject as dbDuplicateProject,
+  exportProjectJson,
+  importProjectJson,
+  listProjects,
+  saveProject as dbSaveProject,
+  seedIfEmpty,
+} from './db';
+
+const THEME_STORAGE_KEY = 'ilmek-atolyesi:theme';
+const AUTOSAVE_DELAY_MS = 650;
+const EMPTY_MISMATCHES: NormalPixelMismatch[] = [];
+
+type ThumbnailGenerator = (project: BraceletProject, size?: number) => string;
+
+let registeredThumbnailGenerator: ThumbnailGenerator | null = null;
+let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Allows App.tsx (Stage 3) to register canvas thumbnail generation without creating
+ * a static dependency from the store to Stage 2 renderer files.
+ */
+export function registerThumbnailGenerator(generator: ThumbnailGenerator | null): void {
+  registeredThumbnailGenerator = generator;
+}
+
+function createProjectId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `proj-${crypto.randomUUID()}`;
+  }
+  return `proj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function createSwatchId(prefix = 'sw'): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function readInitialTheme(): ThemeMode {
+  try {
+    const stored = typeof window !== 'undefined' ? window.localStorage.getItem(THEME_STORAGE_KEY) : null;
+    if (stored === 'light' || stored === 'dark') {
+      if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('data-theme', stored);
+      }
+      return stored;
+    }
+  } catch {
+    // Ignore storage access errors in restricted environments.
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+  return 'dark';
+}
+
+function persistTheme(theme: ThemeMode): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-theme', theme);
+  }
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    }
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
+function mirrorKnotType(knot: NormalKnotType): NormalKnotType {
+  switch (knot) {
+    case 'FK':
+      return 'BK';
+    case 'BK':
+      return 'FK';
+    case 'FBK':
+      return 'BFK';
+    case 'BFK':
+      return 'FBK';
+  }
+}
+
+function nextNormalKnotType(current: NormalKnotType): NormalKnotType {
+  switch (current) {
+    case 'FK':
+      return 'BK';
+    case 'BK':
+      return 'FBK';
+    case 'FBK':
+      return 'BFK';
+    case 'BFK':
+      return 'FK';
+  }
+}
+
+function expectedKnotCount(stringCount: number, rowIndex: number): number {
+  return rowIndex % 2 === 0 ? Math.floor(stringCount / 2) : Math.floor((stringCount - 1) / 2);
+}
+
+function buildDefaultAlpha(palette: ColorSwatch[], cols = 14, rows = 18): AlphaPatternData {
+  const baseColorId = palette[0]?.id ?? 'fallback-a';
+  const grid = Array.from({ length: rows }, () => Array.from({ length: cols }, () => baseColorId));
+  return { cols, rows, baseColorId, grid };
+}
+
+function buildDefaultNormal(palette: ColorSwatch[], stringCount = 12, rows = 12): NormalPatternData {
+  const safeCount = Math.max(4, Math.min(24, stringCount));
+  const safeRows = Math.max(4, Math.min(60, rows));
+  const half = Math.ceil(safeCount / 2);
+  const initialStrings: string[] = [];
+  for (let i = 0; i < safeCount; i++) {
+    const mirrorIdx = i < half ? i : safeCount - 1 - i;
+    initialStrings.push(palette[mirrorIdx % palette.length]?.id ?? palette[0].id);
+  }
+  const knots = buildSymmetryKnots(safeCount, safeRows, 'chevron');
+  return { stringCount: safeCount, rows: safeRows, initialStrings, knots };
+}
+
+function buildSymmetryKnots(
+  stringCount: number,
+  rows: number,
+  mode: NormalSymmetryMode,
+): NormalKnotType[][] {
+  const halfRowPeriod = Math.max(2, Math.floor(rows / 2));
+  return Array.from({ length: rows }, (_, r) => {
+    const count = expectedKnotCount(stringCount, r);
+    const invert = mode === 'diamond' && r >= halfRowPeriod;
+    return Array.from({ length: count }, (_, idx) => {
+      const center = (count - 1) / 2;
+      let knot: NormalKnotType;
+      if (idx < center) {
+        knot = 'FK';
+      } else if (idx > center) {
+        knot = 'BK';
+      } else {
+        knot = r % 2 === 0 ? 'FK' : 'BK';
+      }
+      return invert ? mirrorKnotType(knot) : knot;
+    });
+  });
+}
+
+function floodFillAlphaGrid(
+  grid: string[][],
+  startRow: number,
+  startCol: number,
+  replacementColorId: string,
+): string[][] {
+  const rows = grid.length;
+  const cols = grid[0]?.length ?? 0;
+  if (startRow < 0 || startRow >= rows || startCol < 0 || startCol >= cols) {
+    return grid;
+  }
+  const target = grid[startRow][startCol];
+  if (target === replacementColorId) return grid;
+
+  const next = grid.map((row) => [...row]);
+  const stack: Array<[number, number]> = [[startRow, startCol]];
+  while (stack.length > 0) {
+    const [r, c] = stack.pop()!;
+    if (r < 0 || r >= rows || c < 0 || c >= cols) continue;
+    if (next[r][c] !== target) continue;
+    next[r][c] = replacementColorId;
+    stack.push([r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]);
+  }
+  return next;
+}
+
+function relabelPalette(palette: ColorSwatch[]): ColorSwatch[] {
+  return palette.map((swatch, idx) => ({
+    ...swatch,
+    label: getSwatchLetter(idx),
+  }));
+}
+
+function makeInitialProject(): BraceletProject {
+  const starters = createStarterPresets();
+  return cloneProject(starters[0]);
+}
+
+function pickInitialColorId(project: BraceletProject): string {
+  if (project.patternType === 'alpha' && project.palette.length > 1) {
+    const nonBase = project.palette.find((s) => s.id !== project.alpha?.baseColorId);
+    if (nonBase) return nonBase.id;
+  }
+  return project.palette[0]?.id ?? '';
+}
+
+function buildThumbnailSafe(project: BraceletProject): string | undefined {
+  if (!registeredThumbnailGenerator) return project.thumbnailDataUrl;
+  try {
+    return registeredThumbnailGenerator(project, 180);
+  } catch {
+    return project.thumbnailDataUrl;
+  }
+}
+
+export type NormalEditorStyle = 'pixels' | 'knots';
+export type NormalPixelTool = 'pen' | 'eyedropper' | 'pan';
+
+export interface NormalPixelMismatch {
+  row: number;
+  idx: number;
+  expected: string;
+  actual: string;
+}
+
+interface NormalTargetDraft {
+  projectId: string;
+  stringCount: number;
+  rows: number;
+  grid: string[][];
+}
+
+function isDraftCompatible(
+  draft: NormalTargetDraft | null,
+  project: BraceletProject,
+): draft is NormalTargetDraft {
+  if (!draft || !project.normal) return false;
+  if (
+    draft.projectId !== project.id ||
+    draft.stringCount !== project.normal.stringCount ||
+    draft.rows !== project.normal.rows
+  ) {
+    return false;
+  }
+  return draft.grid.length === project.normal.rows;
+}
+
+export interface ProjectStoreState {
+  // Undoable domain state (ONLY `project` is tracked by zundo temporal middleware)
+  project: BraceletProject;
+
+  // Ephemeral / UI state (excluded from undo/redo history)
+  projectsList: BraceletProject[];
+  isInitialized: boolean;
+  isDirty: boolean;
+  saveStatus: SaveStatus;
+  theme: ThemeMode;
+  activeTab: StudioTabId;
+  alphaTool: AlphaTool;
+  normalTool: NormalTool;
+  normalEditorStyle: NormalEditorStyle;
+  normalPixelTool: NormalPixelTool;
+  normalTargetDraft: NormalTargetDraft | null;
+  normalMismatches: NormalPixelMismatch[];
+  activeColorId: string;
+  mirrorH: boolean;
+  mirrorV: boolean;
+  showArrows: boolean;
+  showGrid: boolean;
+  realisticView: boolean;
+  alphaDiagramStyle: AlphaDiagramStyle;
+  showLivePreview: boolean;
+  hoveredStringIdx: number | null;
+  errorMessage: string | null;
+
+  // Initialization & project lifecycle
+  initialize: () => Promise<void>;
+  refreshProjectsList: () => Promise<void>;
+  loadProject: (id: string) => Promise<void>;
+  createNewProject: (patternType: PatternType, title?: string) => Promise<BraceletProject>;
+  duplicateProjectById: (id: string) => Promise<BraceletProject | undefined>;
+  deleteProjectById: (id: string) => Promise<void>;
+  importProjectFromJson: (jsonText: string) => Promise<BraceletProject>;
+  exportCurrentProjectJson: () => string;
+  saveNow: () => Promise<void>;
+
+  // Project metadata & mode
+  setProjectTitle: (title: string) => void;
+  setPatternType: (patternType: PatternType) => void;
+
+  // Alpha editing actions
+  paintAlphaCell: (row: number, col: number, colorId?: string) => void;
+  floodFillAlphaCell: (row: number, col: number, colorId?: string) => void;
+  resizeAlpha: (cols: number, rows: number) => void;
+  setAlphaBaseColor: (colorId: string) => void;
+
+  // Normal editing actions
+  setNormalKnot: (row: number, idx: number, knotType?: NormalKnotType) => void;
+  cycleNormalKnot: (row: number, idx: number) => void;
+  paintNormalPixel: (
+    row: number,
+    idx: number,
+    colorId?: string,
+    autoOptimizeStrings?: boolean,
+  ) => void;
+  autoSolveNormalPixels: () => void;
+  setNormalStringColor: (stringIndex: number, colorId: string) => void;
+  reorderNormalStrings: (fromIndex: number, toIndex: number) => void;
+  resizeNormal: (stringCount: number, rows: number) => void;
+  applyNormalSymmetry: (mode: NormalSymmetryMode) => void;
+
+  // Shared pattern utilities
+  clearCurrentPattern: () => void;
+
+  // Palette actions
+  addSwatch: (swatch: Omit<ColorSwatch, 'id'> & { id?: string }) => ColorSwatch;
+  updateSwatch: (id: string, patch: Partial<Omit<ColorSwatch, 'id'>>) => void;
+  removeSwatch: (id: string) => void;
+  applyPresetPalette: (paletteId: string) => void;
+
+  // UI state setters
+  setTheme: (theme: ThemeMode) => void;
+  toggleTheme: () => void;
+  setActiveTab: (tab: StudioTabId) => void;
+  setAlphaTool: (tool: AlphaTool) => void;
+  setNormalTool: (tool: NormalTool) => void;
+  setNormalEditorStyle: (style: NormalEditorStyle) => void;
+  toggleNormalEditorStyle: () => void;
+  setNormalPixelTool: (tool: NormalPixelTool) => void;
+  setActiveColorId: (colorId: string) => void;
+  setMirrorH: (enabled: boolean) => void;
+  setMirrorV: (enabled: boolean) => void;
+  setShowArrows: (enabled: boolean) => void;
+  setShowGrid: (enabled: boolean) => void;
+  setRealisticView: (enabled: boolean) => void;
+  setAlphaDiagramStyle: (style: AlphaDiagramStyle) => void;
+  toggleAlphaDiagramStyle: () => void;
+  setShowLivePreview: (show: boolean) => void;
+  toggleShowLivePreview: () => void;
+  setHoveredStringIdx: (index: number | null) => void;
+  clearError: () => void;
+}
+
+const initialProject = makeInitialProject();
+
+export const useProjectStore = create<ProjectStoreState>()(
+  temporal(
+    (set, get) => {
+      const scheduleAutoSave = () => {
+        if (autoSaveTimer) {
+          clearTimeout(autoSaveTimer);
+        }
+        set({ isDirty: true, saveStatus: 'saving' });
+        autoSaveTimer = setTimeout(() => {
+          autoSaveTimer = null;
+          void get().saveNow();
+        }, AUTOSAVE_DELAY_MS);
+      };
+
+      const updateProject = (
+        updater: (draft: BraceletProject) => BraceletProject,
+        extra?: Partial<
+          Pick<ProjectStoreState, 'normalTargetDraft' | 'normalMismatches' | 'activeColorId'>
+        >,
+      ) => {
+        const current = get().project;
+        const nextBase = updater(cloneProject(current));
+        const nextProject: BraceletProject = {
+          ...nextBase,
+          updatedAt: Date.now(),
+        };
+        set({
+          project: nextProject,
+          ...(extra ?? {}),
+        });
+        scheduleAutoSave();
+      };
+
+      const clearDraftPatch = () => {
+        const st = get();
+        if (st.normalTargetDraft === null && st.normalMismatches.length === 0) {
+          return undefined;
+        }
+        return {
+          normalTargetDraft: null,
+          normalMismatches: EMPTY_MISMATCHES,
+        };
+      };
+
+      const clearUndoHistory = () => {
+        useProjectStore.temporal.getState().clear();
+      };
+
+      return {
+        project: initialProject,
+        projectsList: [],
+        isInitialized: false,
+        isDirty: false,
+        saveStatus: 'saved',
+        theme: readInitialTheme(),
+        activeTab: 'studio',
+        alphaTool: 'pen',
+        normalTool: 'rotate',
+        normalEditorStyle: 'pixels',
+        normalPixelTool: 'pen',
+        normalTargetDraft: null,
+        normalMismatches: EMPTY_MISMATCHES,
+        activeColorId: pickInitialColorId(initialProject),
+        mirrorH: false,
+        mirrorV: false,
+        showArrows: true,
+        showGrid: true,
+        realisticView: false,
+        alphaDiagramStyle: 'pixels',
+        showLivePreview: true,
+        hoveredStringIdx: null,
+        errorMessage: null,
+
+        initialize: async () => {
+          if (get().isInitialized) return;
+          try {
+            const projects = await seedIfEmpty();
+            const active = projects[0] ?? makeInitialProject();
+            set({
+              projectsList: projects,
+              project: cloneProject(active),
+              activeColorId: pickInitialColorId(active),
+              isInitialized: true,
+              isDirty: false,
+              saveStatus: 'saved',
+              errorMessage: null,
+            });
+            clearUndoHistory();
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'Veritabanı başlatılamadı.';
+            set({
+              isInitialized: true,
+              saveStatus: 'error',
+              errorMessage: message,
+            });
+          }
+        },
+
+        refreshProjectsList: async () => {
+          try {
+            const projects = await listProjects();
+            set({ projectsList: projects });
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'Projeler listelenemedi.';
+            set({ errorMessage: message });
+          }
+        },
+
+        loadProject: async (id) => {
+          try {
+            if (get().isDirty) {
+              await get().saveNow();
+            }
+            const projects = await listProjects();
+            const found = projects.find((p) => p.id === id);
+            if (!found) {
+              set({ errorMessage: 'Seçilen proje bulunamadı.' });
+              return;
+            }
+            const cloned = cloneProject(found);
+            set({
+              project: cloned,
+              projectsList: projects,
+              activeColorId: pickInitialColorId(cloned),
+              normalTargetDraft: null,
+              normalMismatches: EMPTY_MISMATCHES,
+              isDirty: false,
+              saveStatus: 'saved',
+              hoveredStringIdx: null,
+              errorMessage: null,
+            });
+            clearUndoHistory();
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'Proje yüklenemedi.';
+            set({ errorMessage: message });
+          }
+        },
+
+        createNewProject: async (patternType, title) => {
+          if (get().isDirty) {
+            await get().saveNow();
+          }
+          const presetPalette = getPaletteById('kehribar-petrol');
+          const palette = presetPalette
+            ? clonePaletteSwatches(presetPalette)
+            : relabelPalette(cloneProject(get().project).palette);
+          const now = Date.now();
+          const newProj: BraceletProject = {
+            id: createProjectId(),
+            title:
+              title?.trim() ||
+              (patternType === 'alpha' ? 'Yeni Alpha Şablon' : 'Yeni Normal Şablon'),
+            patternType,
+            createdAt: now,
+            updatedAt: now,
+            palette,
+            alpha: patternType === 'alpha' ? buildDefaultAlpha(palette) : undefined,
+            normal: patternType === 'normal' ? buildDefaultNormal(palette) : undefined,
+          };
+          newProj.thumbnailDataUrl = buildThumbnailSafe(newProj);
+          const saved = await dbSaveProject(newProj);
+          const list = await listProjects();
+          set({
+            project: cloneProject(saved),
+            projectsList: list,
+            activeColorId: pickInitialColorId(saved),
+            normalTargetDraft: null,
+            normalMismatches: [],
+            isDirty: false,
+            saveStatus: 'saved',
+            activeTab: 'studio',
+            errorMessage: null,
+          });
+          clearUndoHistory();
+          return saved;
+        },
+
+        duplicateProjectById: async (id) => {
+          const copy = await dbDuplicateProject(id);
+          if (!copy) return undefined;
+          const list = await listProjects();
+          set({ projectsList: list });
+          return copy;
+        },
+
+        deleteProjectById: async (id) => {
+          await dbDeleteProject(id);
+          const list = await listProjects();
+          const currentId = get().project.id;
+          if (currentId === id) {
+            if (list.length > 0) {
+              const next = cloneProject(list[0]);
+              set({
+                project: next,
+                projectsList: list,
+                activeColorId: pickInitialColorId(next),
+                normalTargetDraft: null,
+                normalMismatches: [],
+                isDirty: false,
+                saveStatus: 'saved',
+              });
+              clearUndoHistory();
+            } else {
+              const seeded = await seedIfEmpty();
+              const next = cloneProject(seeded[0]);
+              set({
+                project: next,
+                projectsList: seeded,
+                activeColorId: pickInitialColorId(next),
+                normalTargetDraft: null,
+                normalMismatches: [],
+                isDirty: false,
+                saveStatus: 'saved',
+              });
+              clearUndoHistory();
+            }
+          } else {
+            set({ projectsList: list });
+          }
+        },
+
+        importProjectFromJson: async (jsonText) => {
+          const imported = await importProjectJson(jsonText);
+          imported.thumbnailDataUrl = buildThumbnailSafe(imported);
+          const saved = await dbSaveProject(imported);
+          const list = await listProjects();
+          set({
+            project: cloneProject(saved),
+            projectsList: list,
+            activeColorId: pickInitialColorId(saved),
+            normalTargetDraft: null,
+            normalMismatches: [],
+            isDirty: false,
+            saveStatus: 'saved',
+            errorMessage: null,
+          });
+          clearUndoHistory();
+          return saved;
+        },
+
+        exportCurrentProjectJson: () => exportProjectJson(get().project),
+
+        saveNow: async () => {
+          if (autoSaveTimer) {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = null;
+          }
+          set({ saveStatus: 'saving' });
+          try {
+            const current = get().project;
+            const withThumb: BraceletProject = {
+              ...cloneProject(current),
+              thumbnailDataUrl: buildThumbnailSafe(current),
+            };
+            const saved = await dbSaveProject(withThumb);
+            const list = await listProjects();
+            // Keep active project synced with thumbnail without pushing an undo snapshot.
+            const latestProject = get().project;
+            if (latestProject.id === saved.id) {
+              set({
+                projectsList: list,
+                isDirty: latestProject.updatedAt > saved.updatedAt,
+                saveStatus: latestProject.updatedAt > saved.updatedAt ? 'saving' : 'saved',
+                errorMessage: null,
+              });
+            } else {
+              set({ projectsList: list, saveStatus: 'saved' });
+            }
+          } catch (err) {
+            const message = err instanceof Error ? err.message : 'Otomatik kayıt başarısız.';
+            set({ saveStatus: 'error', errorMessage: message });
+          }
+        },
+
+        setProjectTitle: (title) => {
+          const trimmed = title.slice(0, 80);
+          updateProject((draft) => ({ ...draft, title: trimmed }));
+        },
+
+        setPatternType: (patternType) => {
+          const current = get().project;
+          if (current.patternType === patternType) return;
+          updateProject((draft) => {
+            const next: BraceletProject = {
+              ...draft,
+              patternType,
+            };
+            if (patternType === 'alpha' && !next.alpha) {
+              next.alpha = buildDefaultAlpha(next.palette);
+            }
+            if (patternType === 'normal' && !next.normal) {
+              next.normal = buildDefaultNormal(next.palette);
+            }
+            return next;
+          });
+        },
+
+        paintAlphaCell: (row, col, colorId) => {
+          const { project, activeColorId, alphaTool, mirrorH, mirrorV } = get();
+          if (!project.alpha) return;
+          const { rows, cols, baseColorId, grid } = project.alpha;
+          if (row < 0 || row >= rows || col < 0 || col >= cols) return;
+
+          const chosenColor =
+            colorId ?? (alphaTool === 'eraser' ? baseColorId : activeColorId || baseColorId);
+
+          const targets: Array<[number, number]> = [[row, col]];
+          if (mirrorH) targets.push([row, cols - 1 - col]);
+          if (mirrorV) targets.push([rows - 1 - row, col]);
+          if (mirrorH && mirrorV) targets.push([rows - 1 - row, cols - 1 - col]);
+
+          const hasChange = targets.some(([r, c]) => grid[r]?.[c] !== chosenColor);
+          if (!hasChange) return;
+
+          updateProject((draft) => {
+            if (!draft.alpha) return draft;
+            for (const [r, c] of targets) {
+              if (r >= 0 && r < draft.alpha.rows && c >= 0 && c < draft.alpha.cols) {
+                draft.alpha.grid[r][c] = chosenColor;
+              }
+            }
+            return draft;
+          });
+        },
+
+        floodFillAlphaCell: (row, col, colorId) => {
+          const { project, activeColorId } = get();
+          if (!project.alpha) return;
+          const replacement = colorId ?? activeColorId;
+          const nextGrid = floodFillAlphaGrid(project.alpha.grid, row, col, replacement);
+          if (nextGrid === project.alpha.grid) return;
+
+          updateProject((draft) => {
+            if (!draft.alpha) return draft;
+            draft.alpha.grid = nextGrid;
+            return draft;
+          });
+        },
+
+        resizeAlpha: (cols, rows) => {
+          const safeCols = Math.max(4, Math.min(48, Math.round(cols)));
+          const safeRows = Math.max(4, Math.min(120, Math.round(rows)));
+          updateProject((draft) => {
+            const current = draft.alpha ?? buildDefaultAlpha(draft.palette, safeCols, safeRows);
+            const nextGrid = Array.from({ length: safeRows }, (_, r) =>
+              Array.from({ length: safeCols }, (_, c) =>
+                current.grid[r]?.[c] ?? current.baseColorId,
+              ),
+            );
+            draft.alpha = {
+              cols: safeCols,
+              rows: safeRows,
+              baseColorId: current.baseColorId,
+              grid: nextGrid,
+            };
+            return draft;
+          });
+        },
+
+        setAlphaBaseColor: (colorId) => {
+          updateProject((draft) => {
+            if (!draft.alpha) return draft;
+            const prevBase = draft.alpha.baseColorId;
+            if (prevBase === colorId) return draft;
+            draft.alpha.baseColorId = colorId;
+            draft.alpha.grid = draft.alpha.grid.map((row) =>
+              row.map((cell) => (cell === prevBase ? colorId : cell)),
+            );
+            return draft;
+          });
+        },
+
+        setNormalKnot: (row, idx, knotType) => {
+          const { project, normalTool, mirrorH, mirrorV } = get();
+          if (!project.normal) return;
+          const { stringCount, rows, knots } = project.normal;
+          if (row < 0 || row >= rows) return;
+          const rowLen = expectedKnotCount(stringCount, row);
+          if (idx < 0 || idx >= rowLen) return;
+
+          const currentVal = knots[row][idx];
+          const chosenVal: NormalKnotType =
+            knotType ??
+            (normalTool === 'rotate' || normalTool === 'pan'
+              ? nextNormalKnotType(currentVal)
+              : normalTool);
+
+          const updates: Array<{ r: number; i: number; val: NormalKnotType }> = [
+            { r: row, i: idx, val: chosenVal },
+          ];
+          if (mirrorH) {
+            const mIdx = rowLen - 1 - idx;
+            updates.push({ r: row, i: mIdx, val: mirrorKnotType(chosenVal) });
+          }
+          if (mirrorV) {
+            const mRow = rows - 1 - row;
+            const mRowLen = expectedKnotCount(stringCount, mRow);
+            if (idx < mRowLen) {
+              updates.push({ r: mRow, i: idx, val: chosenVal });
+            }
+            if (mirrorH) {
+              const mIdx = mRowLen - 1 - idx;
+              if (mIdx >= 0 && mIdx < mRowLen) {
+                updates.push({ r: mRow, i: mIdx, val: mirrorKnotType(chosenVal) });
+              }
+            }
+          }
+
+          const hasChange = updates.some((u) => knots[u.r]?.[u.i] !== u.val);
+          if (!hasChange) return;
+
+          updateProject(
+            (draft) => {
+              if (!draft.normal) return draft;
+              for (const u of updates) {
+                if (draft.normal.knots[u.r] && u.i >= 0 && u.i < draft.normal.knots[u.r].length) {
+                  draft.normal.knots[u.r][u.i] = u.val;
+                }
+              }
+              return draft;
+            },
+            clearDraftPatch(),
+          );
+        },
+
+        cycleNormalKnot: (row, idx) => {
+          const { project } = get();
+          if (!project.normal) return;
+          const current = project.normal.knots[row]?.[idx];
+          if (!current) return;
+          get().setNormalKnot(row, idx, nextNormalKnotType(current));
+        },
+
+        paintNormalPixel: (row, idx, colorId, autoOptimizeStrings = false) => {
+          const { project, activeColorId, mirrorH, mirrorV, normalTargetDraft } = get();
+          if (!project.normal) return;
+          const { stringCount, rows, initialStrings } = project.normal;
+          if (row < 0 || row >= rows) return;
+          const rowLen = expectedKnotCount(stringCount, row);
+          if (idx < 0 || idx >= rowLen) return;
+
+          const chosenColor = colorId ?? (activeColorId || project.palette[0]?.id);
+          if (!chosenColor) return;
+
+          const baseGrid = isDraftCompatible(normalTargetDraft, project)
+            ? normalTargetDraft.grid.map((r) => [...r])
+            : extractNormalTargetGrid(project.normal, project.palette);
+
+          const targets: Array<[number, number]> = [[row, idx]];
+          if (mirrorH) {
+            const mIdx = rowLen - 1 - idx;
+            targets.push([row, mIdx]);
+          }
+          if (mirrorV) {
+            const mRow = rows - 1 - row;
+            const mRowLen = expectedKnotCount(stringCount, mRow);
+            if (idx < mRowLen) {
+              targets.push([mRow, idx]);
+            }
+            if (mirrorH) {
+              const mIdx = mRowLen - 1 - idx;
+              if (mIdx >= 0 && mIdx < mRowLen) {
+                targets.push([mRow, mIdx]);
+              }
+            }
+          }
+
+          let changed = false;
+          for (const [r, i] of targets) {
+            if (baseGrid[r] && i >= 0 && i < baseGrid[r].length && baseGrid[r][i] !== chosenColor) {
+              baseGrid[r][i] = chosenColor;
+              changed = true;
+            }
+          }
+          if (!changed && !autoOptimizeStrings) return;
+
+          if (autoOptimizeStrings) {
+            const solved = autoSolveNormalFromPixels(
+              baseGrid,
+              stringCount,
+              project.palette.map((s) => s.id),
+              initialStrings,
+            );
+            updateProject(
+              (draft) => {
+                if (!draft.normal) return draft;
+                draft.normal.initialStrings = solved.initialStrings;
+                draft.normal.knots = solved.knots;
+                return draft;
+              },
+              {
+                normalTargetDraft: {
+                  projectId: project.id,
+                  stringCount,
+                  rows,
+                  grid: baseGrid,
+                },
+                normalMismatches: solved.mismatches,
+              },
+            );
+          } else {
+            const solved = solveNormalKnotsForStrings(initialStrings, baseGrid, stringCount);
+            updateProject(
+              (draft) => {
+                if (!draft.normal) return draft;
+                draft.normal.knots = solved.knots;
+                return draft;
+              },
+              {
+                normalTargetDraft: {
+                  projectId: project.id,
+                  stringCount,
+                  rows,
+                  grid: baseGrid,
+                },
+                normalMismatches: solved.mismatches,
+              },
+            );
+          }
+        },
+
+        autoSolveNormalPixels: () => {
+          const { project, normalTargetDraft } = get();
+          if (!project.normal) return;
+          const { stringCount, rows, initialStrings } = project.normal;
+          const targetGrid = isDraftCompatible(normalTargetDraft, project)
+            ? normalTargetDraft.grid.map((r) => [...r])
+            : extractNormalTargetGrid(project.normal, project.palette);
+
+          const solved = autoSolveNormalFromPixels(
+            targetGrid,
+            stringCount,
+            project.palette.map((s) => s.id),
+            initialStrings,
+          );
+
+          updateProject(
+            (draft) => {
+              if (!draft.normal) return draft;
+              draft.normal.initialStrings = solved.initialStrings;
+              draft.normal.knots = solved.knots;
+              return draft;
+            },
+            {
+              normalTargetDraft: {
+                projectId: project.id,
+                stringCount,
+                rows,
+                grid: targetGrid,
+              },
+              normalMismatches: solved.mismatches,
+            },
+          );
+        },
+
+        setNormalStringColor: (stringIndex, colorId) => {
+          const { project, normalTargetDraft } = get();
+          const hasDraft = isDraftCompatible(normalTargetDraft, project);
+          const nextBase = cloneProject(project);
+          if (!nextBase.normal) return;
+          if (stringIndex < 0 || stringIndex >= nextBase.normal.stringCount) return;
+          nextBase.normal.initialStrings[stringIndex] = colorId;
+          let extra: Partial<Pick<ProjectStoreState, 'normalMismatches'>> | undefined;
+          if (hasDraft) {
+            const solved = solveNormalKnotsForStrings(
+              nextBase.normal.initialStrings,
+              normalTargetDraft.grid,
+              nextBase.normal.stringCount,
+            );
+            nextBase.normal.knots = solved.knots;
+            extra = { normalMismatches: solved.mismatches };
+          }
+          updateProject(() => nextBase, extra);
+        },
+
+        reorderNormalStrings: (fromIndex, toIndex) => {
+          const { project, normalTargetDraft } = get();
+          if (!project.normal) return;
+          const len = project.normal.initialStrings.length;
+          if (
+            fromIndex < 0 ||
+            fromIndex >= len ||
+            toIndex < 0 ||
+            toIndex >= len ||
+            fromIndex === toIndex
+          ) {
+            return;
+          }
+          const hasDraft = isDraftCompatible(normalTargetDraft, project);
+          const nextBase = cloneProject(project);
+          if (!nextBase.normal) return;
+          const next = [...nextBase.normal.initialStrings];
+          const [moved] = next.splice(fromIndex, 1);
+          next.splice(toIndex, 0, moved);
+          nextBase.normal.initialStrings = next;
+          let extra: Partial<Pick<ProjectStoreState, 'normalMismatches'>> | undefined;
+          if (hasDraft) {
+            const solved = solveNormalKnotsForStrings(
+              nextBase.normal.initialStrings,
+              normalTargetDraft.grid,
+              nextBase.normal.stringCount,
+            );
+            nextBase.normal.knots = solved.knots;
+            extra = { normalMismatches: solved.mismatches };
+          }
+          updateProject(() => nextBase, extra);
+        },
+
+        resizeNormal: (stringCount, rows) => {
+          const safeCount = Math.max(4, Math.min(24, Math.round(stringCount)));
+          const safeRows = Math.max(4, Math.min(60, Math.round(rows)));
+          updateProject(
+            (draft) => {
+              const current = draft.normal ?? buildDefaultNormal(draft.palette, safeCount, safeRows);
+              const nextStrings = Array.from({ length: safeCount }, (_, i) =>
+                current.initialStrings[i] ??
+                current.initialStrings[i % current.initialStrings.length] ??
+                draft.palette[i % draft.palette.length].id,
+              );
+              const nextKnots = Array.from({ length: safeRows }, (_, r) => {
+                const count = expectedKnotCount(safeCount, r);
+                return Array.from({ length: count }, (_, idx) => current.knots[r]?.[idx] ?? 'FK');
+              });
+              draft.normal = {
+                stringCount: safeCount,
+                rows: safeRows,
+                initialStrings: nextStrings,
+                knots: nextKnots,
+              };
+              return draft;
+            },
+            clearDraftPatch(),
+          );
+        },
+
+        applyNormalSymmetry: (mode) => {
+          updateProject(
+            (draft) => {
+              if (!draft.normal) return draft;
+              draft.normal.knots = buildSymmetryKnots(
+                draft.normal.stringCount,
+                draft.normal.rows,
+                mode,
+              );
+              return draft;
+            },
+            clearDraftPatch(),
+          );
+        },
+
+        clearCurrentPattern: () => {
+          updateProject(
+            (draft) => {
+              if (draft.patternType === 'alpha' && draft.alpha) {
+                draft.alpha.grid = Array.from({ length: draft.alpha.rows }, () =>
+                  Array.from({ length: draft.alpha!.cols }, () => draft.alpha!.baseColorId),
+                );
+              } else if (draft.patternType === 'normal' && draft.normal) {
+                draft.normal.knots = Array.from({ length: draft.normal.rows }, (_, r) =>
+                  Array.from({ length: expectedKnotCount(draft.normal!.stringCount, r) }, () => 'FK'),
+                );
+              }
+              return draft;
+            },
+            clearDraftPatch(),
+          );
+        },
+
+        addSwatch: (swatchInput) => {
+          const current = get().project;
+          const swatch: ColorSwatch = {
+            id: swatchInput.id ?? createSwatchId(),
+            hex: swatchInput.hex.toUpperCase(),
+            name: swatchInput.name.trim() || `Renk ${current.palette.length + 1}`,
+            code: swatchInput.code,
+            label: swatchInput.label ?? getSwatchLetter(current.palette.length),
+          };
+          updateProject((draft) => {
+            draft.palette = relabelPalette([...draft.palette, swatch]);
+            return draft;
+          });
+          set({ activeColorId: swatch.id });
+          return swatch;
+        },
+
+        updateSwatch: (id, patch) => {
+          updateProject((draft) => {
+            draft.palette = draft.palette.map((s) =>
+              s.id === id
+                ? {
+                    ...s,
+                    ...patch,
+                    hex: patch.hex ? patch.hex.toUpperCase() : s.hex,
+                  }
+                : s,
+            );
+            return draft;
+          });
+        },
+
+        removeSwatch: (id) => {
+          const current = get().project;
+          if (current.palette.length <= 2) return;
+          const fallback = current.palette.find((s) => s.id !== id);
+          if (!fallback) return;
+
+          updateProject(
+            (draft) => {
+              draft.palette = relabelPalette(draft.palette.filter((s) => s.id !== id));
+              if (draft.alpha) {
+                if (draft.alpha.baseColorId === id) {
+                  draft.alpha.baseColorId = fallback.id;
+                }
+                draft.alpha.grid = draft.alpha.grid.map((row) =>
+                  row.map((cell) => (cell === id ? fallback.id : cell)),
+                );
+              }
+              if (draft.normal) {
+                draft.normal.initialStrings = draft.normal.initialStrings.map((sId) =>
+                  sId === id ? fallback.id : sId,
+                );
+              }
+              return draft;
+            },
+            {
+              ...(clearDraftPatch() ?? {}),
+              ...(get().activeColorId === id ? { activeColorId: fallback.id } : {}),
+            },
+          );
+        },
+
+        applyPresetPalette: (paletteId) => {
+          const preset = getPaletteById(paletteId);
+          if (!preset) return;
+          const nextPalette = clonePaletteSwatches(preset);
+          updateProject(
+            (draft) => {
+              const oldToNew = new Map<string, string>();
+              draft.palette.forEach((oldSwatch, idx) => {
+                const target = nextPalette[idx % nextPalette.length];
+                oldToNew.set(oldSwatch.id, target.id);
+              });
+              draft.palette = nextPalette;
+              if (draft.alpha) {
+                draft.alpha.baseColorId =
+                  oldToNew.get(draft.alpha.baseColorId) ?? nextPalette[0].id;
+                draft.alpha.grid = draft.alpha.grid.map((row) =>
+                  row.map((cell) => oldToNew.get(cell) ?? nextPalette[0].id),
+                );
+              }
+              if (draft.normal) {
+                draft.normal.initialStrings = draft.normal.initialStrings.map(
+                  (sId, i) => oldToNew.get(sId) ?? nextPalette[i % nextPalette.length].id,
+                );
+              }
+              return draft;
+            },
+            {
+              activeColorId: nextPalette[1]?.id ?? nextPalette[0].id,
+              ...(clearDraftPatch() ?? {}),
+            },
+          );
+        },
+
+        setTheme: (theme) => {
+          persistTheme(theme);
+          set({ theme });
+        },
+        toggleTheme: () => {
+          const next: ThemeMode = get().theme === 'dark' ? 'light' : 'dark';
+          persistTheme(next);
+          set({ theme: next });
+        },
+        setActiveTab: (activeTab) => set({ activeTab }),
+        setAlphaTool: (alphaTool) => set({ alphaTool }),
+        setNormalTool: (normalTool) => set({ normalTool }),
+        setNormalEditorStyle: (normalEditorStyle) => set({ normalEditorStyle }),
+        toggleNormalEditorStyle: () =>
+          set((state) => ({
+            normalEditorStyle: state.normalEditorStyle === 'pixels' ? 'knots' : 'pixels',
+          })),
+        setNormalPixelTool: (normalPixelTool) => set({ normalPixelTool }),
+        setActiveColorId: (activeColorId) => set({ activeColorId }),
+        setMirrorH: (mirrorH) => set({ mirrorH }),
+        setMirrorV: (mirrorV) => set({ mirrorV }),
+        setShowArrows: (showArrows) => set({ showArrows }),
+        setShowGrid: (showGrid) => set({ showGrid }),
+        setRealisticView: (realisticView) => set({ realisticView }),
+        setAlphaDiagramStyle: (alphaDiagramStyle) => set({ alphaDiagramStyle }),
+        toggleAlphaDiagramStyle: () =>
+          set((state) => ({
+            alphaDiagramStyle: state.alphaDiagramStyle === 'knots' ? 'pixels' : 'knots',
+          })),
+        setShowLivePreview: (showLivePreview) => set({ showLivePreview }),
+        toggleShowLivePreview: () =>
+          set((state) => ({ showLivePreview: !state.showLivePreview })),
+        setHoveredStringIdx: (hoveredStringIdx) => set({ hoveredStringIdx }),
+        clearError: () => set({ errorMessage: null }),
+      };
+    },
+    {
+      partialize: (state) => ({
+        project: state.project,
+        normalTargetDraft: state.normalTargetDraft,
+        normalMismatches: state.normalMismatches,
+      }),
+      equality: (pastState, currentState) =>
+        pastState.project === currentState.project &&
+        pastState.normalTargetDraft === currentState.normalTargetDraft &&
+        pastState.normalMismatches === currentState.normalMismatches,
+      limit: 100,
+    },
+  ),
+);
+
+export type TemporalProjectState = ReturnType<typeof useProjectStore.temporal.getState>;

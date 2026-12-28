@@ -1,0 +1,225 @@
+import Dexie, { type Table } from 'dexie';
+import type { BraceletProject, ColorSwatch, NormalKnotType } from '../types/bracelet';
+import { cloneProject, createStarterPresets } from '../data/presets';
+
+export class BileklikStudioDatabase extends Dexie {
+  projects!: Table<BraceletProject, string>;
+
+  constructor() {
+    super('BileklikStudioDB');
+    this.version(1).stores({
+      projects: 'id, updatedAt, patternType, title',
+    });
+  }
+}
+
+export const db = new BileklikStudioDatabase();
+
+function createId(prefix = 'proj'): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+/**
+ * Ensures the database contains the curated starter presets when opened for the first time.
+ */
+export async function seedIfEmpty(): Promise<BraceletProject[]> {
+  const count = await db.projects.count();
+  if (count === 0) {
+    const starters = createStarterPresets();
+    await db.projects.bulkPut(starters);
+    return starters;
+  }
+  return listProjects();
+}
+
+export async function listProjects(): Promise<BraceletProject[]> {
+  const items = await db.projects.orderBy('updatedAt').reverse().toArray();
+  return items;
+}
+
+export async function getProject(id: string): Promise<BraceletProject | undefined> {
+  return db.projects.get(id);
+}
+
+export async function saveProject(project: BraceletProject): Promise<BraceletProject> {
+  const normalized: BraceletProject = {
+    ...cloneProject(project),
+    updatedAt: Date.now(),
+  };
+  await db.projects.put(normalized);
+  return normalized;
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  await db.projects.delete(id);
+}
+
+export async function duplicateProject(id: string): Promise<BraceletProject | undefined> {
+  const original = await db.projects.get(id);
+  if (!original) return undefined;
+  const now = Date.now();
+  const copy: BraceletProject = {
+    ...cloneProject(original),
+    id: createId('proj'),
+    title: `${original.title} (Kopya)`,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.projects.put(copy);
+  return copy;
+}
+
+export function exportProjectJson(project: BraceletProject): string {
+  return JSON.stringify(
+    {
+      schema: 'ilmek-atolyesi/project',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      project,
+    },
+    null,
+    2,
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isValidHex(value: unknown): value is string {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
+}
+
+function isValidNormalKnot(value: unknown): value is NormalKnotType {
+  return value === 'FK' || value === 'BK' || value === 'FBK' || value === 'BFK';
+}
+
+function validatePalette(raw: unknown): ColorSwatch[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new Error('Proje paleti boş veya geçersiz.');
+  }
+  return raw.map((item, idx) => {
+    if (!isRecord(item) || typeof item.id !== 'string' || !isValidHex(item.hex)) {
+      throw new Error(`Geçersiz renk kartelası öğesi (#${idx + 1}).`);
+    }
+    return {
+      id: item.id,
+      hex: item.hex.toUpperCase(),
+      name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : `Renk ${idx + 1}`,
+      code: typeof item.code === 'string' ? item.code : undefined,
+      label: typeof item.label === 'string' ? item.label : undefined,
+    };
+  });
+}
+
+/**
+ * Parses, validates, assigns a fresh ID, and saves an imported project JSON string into IndexedDB.
+ */
+export async function importProjectJson(jsonText: string): Promise<BraceletProject> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    throw new Error('JSON dosyası okunamadı. Lütfen geçerli bir proje dosyası seçin.');
+  }
+
+  const candidate =
+    isRecord(parsed) && isRecord(parsed.project) ? parsed.project : parsed;
+
+  if (!isRecord(candidate)) {
+    throw new Error('Geçersiz proje yapısı.');
+  }
+
+  const patternType = candidate.patternType;
+  if (patternType !== 'alpha' && patternType !== 'normal') {
+    throw new Error('Proje türü "alpha" veya "normal" olmalıdır.');
+  }
+
+  const palette = validatePalette(candidate.palette);
+  const now = Date.now();
+  const title =
+    typeof candidate.title === 'string' && candidate.title.trim()
+      ? candidate.title.trim()
+      : 'İçe Aktarılan Şablon';
+
+  const project: BraceletProject = {
+    id: createId('proj'),
+    title,
+    patternType,
+    createdAt: now,
+    updatedAt: now,
+    palette,
+    thumbnailDataUrl:
+      typeof candidate.thumbnailDataUrl === 'string' ? candidate.thumbnailDataUrl : undefined,
+  };
+
+  if (isRecord(candidate.alpha)) {
+    const cols = Number(candidate.alpha.cols);
+    const rows = Number(candidate.alpha.rows);
+    const baseColorId =
+      typeof candidate.alpha.baseColorId === 'string'
+        ? candidate.alpha.baseColorId
+        : palette[0].id;
+    const rawGrid = candidate.alpha.grid;
+    if (
+      !Number.isInteger(cols) ||
+      !Number.isInteger(rows) ||
+      cols < 1 ||
+      rows < 1 ||
+      !Array.isArray(rawGrid) ||
+      rawGrid.length !== rows
+    ) {
+      throw new Error('Alpha desen ızgarası geçersiz boyutlarda.');
+    }
+    const grid = rawGrid.map((row) => {
+      if (!Array.isArray(row) || row.length !== cols) {
+        throw new Error('Alpha desen satır uzunluğu sütun sayısıyla uyuşmuyor.');
+      }
+      return row.map((cell) => (typeof cell === 'string' ? cell : baseColorId));
+    });
+    project.alpha = { cols, rows, baseColorId, grid };
+  }
+
+  if (isRecord(candidate.normal)) {
+    const stringCount = Number(candidate.normal.stringCount);
+    const rows = Number(candidate.normal.rows);
+    const rawStrings = candidate.normal.initialStrings;
+    const rawKnots = candidate.normal.knots;
+    if (
+      !Number.isInteger(stringCount) ||
+      !Number.isInteger(rows) ||
+      stringCount < 2 ||
+      rows < 1 ||
+      !Array.isArray(rawStrings) ||
+      rawStrings.length !== stringCount ||
+      !Array.isArray(rawKnots) ||
+      rawKnots.length !== rows
+    ) {
+      throw new Error('Normal desen ip veya düğüm yapısı geçersiz.');
+    }
+    const initialStrings = rawStrings.map((id, i) =>
+      typeof id === 'string' ? id : palette[i % palette.length].id,
+    );
+    const knots = rawKnots.map((row, r) => {
+      const expected = r % 2 === 0 ? Math.floor(stringCount / 2) : Math.floor((stringCount - 1) / 2);
+      if (!Array.isArray(row) || row.length !== expected) {
+        throw new Error(`Normal desen ${r + 1}. satır düğüm sayısı geçersiz (${expected} bekleniyordu).`);
+      }
+      return row.map((k) => (isValidNormalKnot(k) ? k : 'FK'));
+    });
+    project.normal = { stringCount, rows, initialStrings, knots };
+  }
+
+  if (patternType === 'alpha' && !project.alpha) {
+    throw new Error('Alpha projede "alpha" verisi bulunamadı.');
+  }
+  if (patternType === 'normal' && !project.normal) {
+    throw new Error('Normal projede "normal" verisi bulunamadı.');
+  }
+
+  await db.projects.put(project);
+  return project;
+}

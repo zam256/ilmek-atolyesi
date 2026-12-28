@@ -174,6 +174,18 @@ export const PatternPreviewTab: React.FC = () => {
     didPanMove: false,
   });
 
+  const realisticCameraRef = useRef({
+    zoom: 1,
+    panX: 0,
+    panY: 0,
+    isDragging: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    panStartX: 0,
+    panStartY: 0,
+  });
+  const renderRealisticRef = useRef<(() => void) | null>(null);
+
   const normalHoverRef = useRef<NormalHoverState>(null);
   const normalStringWeightsRef = useRef<Float32Array>(new Float32Array(0));
   const normalKnotScalesRef = useRef<Map<string, number>>(new Map());
@@ -718,7 +730,28 @@ export const PatternPreviewTab: React.FC = () => {
     };
   }, [viewMode]);
 
-  // Render realistic bracelet canvas when options change
+  // Reset realistic simulator camera when project, orientation, or repeat count changes
+  useEffect(() => {
+    realisticCameraRef.current.panX = 0;
+    realisticCameraRef.current.panY = 0;
+    renderRealisticRef.current?.();
+  }, [project.id, orientation, repeatCount]);
+
+  // Keep realistic camera zoom ref synced with slider state
+  useEffect(() => {
+    realisticCameraRef.current.zoom = realisticZoom;
+    renderRealisticRef.current?.();
+  }, [realisticZoom]);
+
+  const resetRealisticView = useCallback(() => {
+    realisticCameraRef.current.zoom = 1;
+    realisticCameraRef.current.panX = 0;
+    realisticCameraRef.current.panY = 0;
+    setRealisticZoom(1);
+    renderRealisticRef.current?.();
+  }, []);
+
+  // Render realistic bracelet canvas using a true camera transform inside a fixed viewport
   useEffect(() => {
     if (viewMode === 'diagram') return;
     const canvas = realisticCanvasRef.current;
@@ -729,27 +762,28 @@ export const PatternPreviewTab: React.FC = () => {
     if (!ctx) return;
 
     const render = () => {
-      const baseW = Math.max(260, viewport.clientWidth - 32);
-      const baseH = Math.max(320, viewport.clientHeight - 32);
+      const vpW = Math.max(240, viewport.clientWidth);
+      const vpH = Math.max(300, viewport.clientHeight);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      const logicalW =
-        orientation === 'vertical'
-          ? Math.round(Math.max(260, Math.min(460, baseW)) * realisticZoom)
-          : Math.round(Math.max(520, baseW) * realisticZoom);
-      const logicalH =
-        orientation === 'vertical'
-          ? Math.round(Math.max(460, 260 + repeatCount * 170) * realisticZoom)
-          : Math.round(Math.max(240, Math.min(340, baseH)) * realisticZoom);
+      const targetW = Math.round(vpW * dpr);
+      const targetH = Math.round(vpH * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      canvas.style.width = `${vpW}px`;
+      canvas.style.height = `${vpH}px`;
 
-      canvas.width = Math.round(logicalW * dpr);
-      canvas.height = Math.round(logicalH * dpr);
-      canvas.style.width = `${logicalW}px`;
-      canvas.style.height = `${logicalH}px`;
+      const cam = realisticCameraRef.current;
 
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, logicalW, logicalH);
+      ctx.clearRect(0, 0, vpW, vpH);
+
+      ctx.translate(vpW * 0.5 + cam.panX, vpH * 0.5 + cam.panY);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-vpW * 0.5, -vpH * 0.5);
 
       renderRealisticBracelet(ctx, project, {
         theme,
@@ -757,19 +791,119 @@ export const PatternPreviewTab: React.FC = () => {
         orientation,
         showTassels,
         showShadow: true,
-        showBackdrop: true,
-        width: logicalW,
-        height: logicalH,
+        showBackdrop: false,
+        width: vpW,
+        height: vpH,
       });
 
       ctx.restore();
     };
 
+    renderRealisticRef.current = render;
     render();
     const ro = new ResizeObserver(render);
     ro.observe(viewport);
-    return () => ro.disconnect();
-  }, [viewMode, project, theme, repeatCount, orientation, showTassels, realisticZoom]);
+    return () => {
+      renderRealisticRef.current = null;
+      ro.disconnect();
+    };
+  }, [viewMode, project, theme, repeatCount, orientation, showTassels]);
+
+  // Native non-passive wheel zoom around cursor for Technical Pattern canvas (prevents page scroll)
+  useEffect(() => {
+    if (viewMode === 'bracelet') return;
+    const canvas = diagramCanvasRef.current;
+    if (!canvas) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const cx = rect.width * 0.5;
+      const cy = rect.height * 0.5;
+
+      const prevZoom = viewStateRef.current.zoom;
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const nextZoom = clamp(prevZoom * factor, 0.45, 3.6);
+      const ratio = nextZoom / prevZoom;
+
+      viewStateRef.current.panX =
+        (sx - cx) - ((sx - cx) - viewStateRef.current.panX) * ratio;
+      viewStateRef.current.panY =
+        (sy - cy) - ((sy - cy) - viewStateRef.current.panY) * ratio;
+      viewStateRef.current.zoom = nextZoom;
+
+      setDiagramZoomDisplay(Math.round(nextZoom * 100));
+      scheduleFrameRef.current?.();
+    };
+
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [viewMode]);
+
+  // Native non-passive wheel zoom around cursor for Realistic Bracelet canvas (prevents page scroll)
+  useEffect(() => {
+    if (viewMode === 'diagram') return;
+    const canvas = realisticCanvasRef.current;
+    if (!canvas) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+
+      const rect = canvas.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const cx = rect.width * 0.5;
+      const cy = rect.height * 0.5;
+
+      const prevZoom = realisticCameraRef.current.zoom;
+      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+      const nextZoom = clamp(Math.round(prevZoom * factor * 100) / 100, 0.65, 2.5);
+      const ratio = nextZoom / prevZoom;
+
+      realisticCameraRef.current.panX =
+        (sx - cx) - ((sx - cx) - realisticCameraRef.current.panX) * ratio;
+      realisticCameraRef.current.panY =
+        (sy - cy) - ((sy - cy) - realisticCameraRef.current.panY) * ratio;
+      realisticCameraRef.current.zoom = nextZoom;
+
+      setRealisticZoom(nextZoom);
+      renderRealisticRef.current?.();
+    };
+
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [viewMode]);
+
+  const handleRealisticPointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    realisticCameraRef.current.isDragging = true;
+    realisticCameraRef.current.dragStartX = e.clientX;
+    realisticCameraRef.current.dragStartY = e.clientY;
+    realisticCameraRef.current.panStartX = realisticCameraRef.current.panX;
+    realisticCameraRef.current.panStartY = realisticCameraRef.current.panY;
+  }, []);
+
+  const handleRealisticPointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!realisticCameraRef.current.isDragging) return;
+    realisticCameraRef.current.panX =
+      realisticCameraRef.current.panStartX + (e.clientX - realisticCameraRef.current.dragStartX);
+    realisticCameraRef.current.panY =
+      realisticCameraRef.current.panStartY + (e.clientY - realisticCameraRef.current.dragStartY);
+    renderRealisticRef.current?.();
+  }, []);
+
+  const handleRealisticPointerUp = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    realisticCameraRef.current.isDragging = false;
+  }, []);
 
   // Pointer handlers for diagram pan, zoom & hover string-trace
   const handleDiagramPointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -949,15 +1083,6 @@ export const PatternPreviewTab: React.FC = () => {
       setHoverCaption(getIdleHoverCaption(project.patternType, alphaDiagramStyle));
     }
   }, [project.patternType, alphaDiagramStyle]);
-
-  const handleDiagramWheel = useCallback((e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    const nextZoom = clamp(viewStateRef.current.zoom * factor, 0.45, 3.2);
-    viewStateRef.current.zoom = nextZoom;
-    setDiagramZoomDisplay(Math.round(nextZoom * 100));
-    scheduleFrameRef.current?.();
-  }, []);
 
   const handleQuickExport = useCallback(
     async (format: 'png' | 'svg') => {
@@ -1141,7 +1266,7 @@ export const PatternPreviewTab: React.FC = () => {
       >
         {/* Technical Pattern Panel */}
         {(viewMode === 'split' || viewMode === 'diagram') && (
-          <section className="glass-panel flex min-h-[500px] flex-col overflow-hidden rounded-2xl">
+          <section className="glass-panel flex h-[clamp(460px,calc(100vh-200px),720px)] flex-col overflow-hidden rounded-2xl">
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-display text-sm font-semibold text-[var(--text-bright)]">
@@ -1217,7 +1342,7 @@ export const PatternPreviewTab: React.FC = () => {
 
             <div
               ref={diagramContainerRef}
-              className="canvas-backdrop relative h-[480px] flex-1 overflow-hidden select-none"
+              className="canvas-backdrop relative min-h-0 flex-1 overflow-hidden overscroll-contain select-none"
             >
               <canvas
                 ref={diagramCanvasRef}
@@ -1225,7 +1350,6 @@ export const PatternPreviewTab: React.FC = () => {
                 onPointerMove={handleDiagramPointerMove}
                 onPointerUp={handleDiagramPointerUp}
                 onPointerLeave={handleDiagramPointerLeave}
-                onWheel={handleDiagramWheel}
                 className="block h-full w-full cursor-grab active:cursor-grabbing"
               />
             </div>
@@ -1239,7 +1363,7 @@ export const PatternPreviewTab: React.FC = () => {
 
         {/* Realistic Bracelet Simulator Panel */}
         {(viewMode === 'split' || viewMode === 'bracelet') && (
-          <section className="glass-panel flex min-h-[500px] flex-col overflow-hidden rounded-2xl">
+          <section className="glass-panel flex h-[clamp(460px,calc(100vh-200px),720px)] flex-col overflow-hidden rounded-2xl">
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
               <div className="flex items-center gap-2">
                 <h2 className="font-display text-sm font-semibold text-[var(--text-bright)]">
@@ -1291,40 +1415,52 @@ export const PatternPreviewTab: React.FC = () => {
 
             <div
               ref={realisticViewportRef}
-              className="relative flex h-[480px] flex-1 items-start justify-center overflow-auto p-4"
+              className="relative min-h-0 flex-1 overflow-hidden overscroll-contain select-none"
               style={{
                 background:
                   theme === 'dark'
-                    ? 'radial-gradient(circle at 50% 28%, rgba(242, 169, 0, 0.08), rgba(22, 20, 18, 0.96) 72%)'
-                    : 'radial-gradient(circle at 50% 28%, rgba(249, 230, 168, 0.48), rgba(244, 236, 218, 0.92) 72%)',
+                    ? 'radial-gradient(circle at 50% 35%, rgba(242, 169, 0, 0.08), rgba(22, 20, 18, 0.96) 74%)'
+                    : 'radial-gradient(circle at 50% 35%, rgba(249, 230, 168, 0.5), rgba(244, 236, 218, 0.94) 74%)',
               }}
             >
-              <div className="m-auto flex items-center justify-center rounded-2xl p-2">
-                <canvas
-                  ref={realisticCanvasRef}
-                  className="block rounded-xl shadow-[var(--shadow-lg)]"
-                />
-              </div>
+              <canvas
+                ref={realisticCanvasRef}
+                onPointerDown={handleRealisticPointerDown}
+                onPointerMove={handleRealisticPointerMove}
+                onPointerUp={handleRealisticPointerUp}
+                onPointerLeave={handleRealisticPointerUp}
+                className="block h-full w-full cursor-grab active:cursor-grabbing"
+              />
             </div>
 
-            <footer className="flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg-subtle)]/70 px-4 py-2.5">
+            <footer className="flex items-center justify-between gap-2.5 border-t border-[var(--border)] bg-[var(--bg-subtle)]/70 px-4 py-2">
               <div className="flex items-center gap-2 text-[11px] text-[var(--muted)]">
                 <ZoomIn className="h-3.5 w-3.5 text-[var(--amber-text)]" />
-                <span>Yakınlık</span>
+                <span className="hidden sm:inline">Yakınlık</span>
               </div>
               <input
                 type="range"
                 min={0.65}
-                max={1.85}
+                max={2.5}
                 step={0.05}
                 value={realisticZoom}
                 onChange={(e) => setRealisticZoom(Number(e.target.value))}
-                className="studio-range w-40 sm:w-52"
+                className="studio-range w-32 sm:w-48"
                 aria-label="Gerçekçi bileklik yakınlık ayarı"
               />
-              <span className="font-mono-num min-w-[40px] text-right text-[11px] font-semibold text-[var(--text)]">
-                %{Math.round(realisticZoom * 100)}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono-num min-w-[40px] text-right text-[11px] font-semibold text-[var(--text)]">
+                  %{Math.round(realisticZoom * 100)}
+                </span>
+                <button
+                  type="button"
+                  title="Görünümü Sıfırla"
+                  onClick={resetRealisticView}
+                  className="focus-ring rounded-lg p-1 text-[var(--muted)] hover:bg-[var(--elevated)] hover:text-[var(--text)] cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </footer>
           </section>
         )}

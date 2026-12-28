@@ -18,7 +18,7 @@ import type {
 } from '../types/bracelet';
 import { clonePaletteSwatches, getPaletteById, getSwatchLetter } from '../data/palettes';
 import { cloneProject, createStarterPresets } from '../data/presets';
-import { buildNormalLoopClosure } from '../core/normalEngine';
+import { buildNormalLoopClosure, generateSymmetryKnots } from '../core/normalEngine';
 import {
   autoSolveNormalFromPixels,
   extractNormalTargetGrid,
@@ -167,32 +167,8 @@ function buildDefaultNormal(palette: ColorSwatch[], stringCount = 12, rows = 12)
     const mirrorIdx = i < half ? i : safeCount - 1 - i;
     initialStrings.push(palette[mirrorIdx % palette.length]?.id ?? palette[0].id);
   }
-  const knots = buildSymmetryKnots(safeCount, safeRows, 'chevron');
+  const knots = generateSymmetryKnots(safeCount, safeRows, 'chevron');
   return { stringCount: safeCount, rows: safeRows, initialStrings, knots };
-}
-
-function buildSymmetryKnots(
-  stringCount: number,
-  rows: number,
-  mode: NormalSymmetryMode,
-): NormalKnotType[][] {
-  const halfRowPeriod = Math.max(2, Math.floor(rows / 2));
-  return Array.from({ length: rows }, (_, r) => {
-    const count = expectedKnotCount(stringCount, r);
-    const invert = mode === 'diamond' && r >= halfRowPeriod;
-    return Array.from({ length: count }, (_, idx) => {
-      const center = (count - 1) / 2;
-      let knot: NormalKnotType;
-      if (idx < center) {
-        knot = 'FK';
-      } else if (idx > center) {
-        knot = 'BK';
-      } else {
-        knot = r % 2 === 0 ? 'FK' : 'BK';
-      }
-      return invert ? mirrorKnotType(knot) : knot;
-    });
-  });
 }
 
 function floodFillAlphaGrid(
@@ -1056,7 +1032,7 @@ export const useProjectStore = create<ProjectStoreState>()(
           updateProject(
             (draft) => {
               if (!draft.normal) return draft;
-              draft.normal.knots = buildSymmetryKnots(
+              draft.normal.knots = generateSymmetryKnots(
                 draft.normal.stringCount,
                 draft.normal.rows,
                 mode,

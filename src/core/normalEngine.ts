@@ -627,7 +627,8 @@ export function generateSymmetryKnots(
   const safeRows = Math.max(1, rows);
   const matrix: NormalKnotType[][] = [];
 
-  if (mode === 'chevron') {
+  if (mode === 'chevron' || mode === 'reverse-chevron') {
+    const isReverse = mode === 'reverse-chevron';
     for (let r = 0; r < safeRows; r += 1) {
       const knotCount = getNormalRowKnotCount(safeCount, r);
       const row: NormalKnotType[] = [];
@@ -635,12 +636,119 @@ export function generateSymmetryKnots(
 
       for (let i = 0; i < knotCount; i += 1) {
         if (i + 0.5 < half) {
-          row.push('FK');
+          row.push(isReverse ? 'BK' : 'FK');
         } else if (i + 0.5 > half) {
-          row.push('BK');
+          row.push(isReverse ? 'FK' : 'BK');
         } else {
-          // Exact center knot on odd knot count rows
-          row.push('FK');
+          row.push(isReverse ? 'BK' : 'FK');
+        }
+      }
+      matrix.push(row);
+    }
+    return matrix;
+  }
+
+  if (mode === 'candy-stripe') {
+    for (let r = 0; r < safeRows; r += 1) {
+      const knotCount = getNormalRowKnotCount(safeCount, r);
+      matrix.push(Array.from({ length: knotCount }, () => 'FK'));
+    }
+    return matrix;
+  }
+
+  if (mode === 'wave') {
+    const halfPeriod = Math.max(2, Math.floor(safeRows / 2));
+    const cycleLen = halfPeriod * 2;
+    for (let r = 0; r < safeRows; r += 1) {
+      const knotCount = getNormalRowKnotCount(safeCount, r);
+      const phase = r % cycleLen;
+      let knotType: NormalKnotType;
+      if (phase < halfPeriod - 1) {
+        knotType = 'FK';
+      } else if (phase === halfPeriod - 1) {
+        knotType = 'FBK';
+      } else if (phase < cycleLen - 1) {
+        knotType = 'BK';
+      } else {
+        knotType = 'BFK';
+      }
+      matrix.push(Array.from({ length: knotCount }, () => knotType));
+    }
+    return matrix;
+  }
+
+  if (mode === 'hourglass') {
+    const halfPeriod = Math.max(2, Math.floor(safeRows / 2));
+    const cycleLen = halfPeriod * 2;
+    for (let r = 0; r < safeRows; r += 1) {
+      const knotCount = getNormalRowKnotCount(safeCount, r);
+      const half = knotCount / 2;
+      const phase = r % cycleLen;
+      const row: NormalKnotType[] = [];
+      for (let i = 0; i < knotCount; i += 1) {
+        const isLeft = i + 0.5 < half;
+        if (phase < halfPeriod - 1) {
+          row.push(isLeft ? 'FK' : 'BK');
+        } else if (phase === halfPeriod - 1) {
+          row.push(isLeft ? 'FBK' : 'BFK');
+        } else if (phase < cycleLen - 1) {
+          row.push(isLeft ? 'BK' : 'FK');
+        } else {
+          row.push(isLeft ? 'BFK' : 'FBK');
+        }
+      }
+      matrix.push(row);
+    }
+    return matrix;
+  }
+
+  if (mode === 'basket') {
+    for (let r = 0; r < safeRows; r += 1) {
+      const knotCount = getNormalRowKnotCount(safeCount, r);
+      const phase = r % 4;
+      const row: NormalKnotType[] = [];
+      for (let i = 0; i < knotCount; i += 1) {
+        const isEvenIdx = i % 2 === 0;
+        if (phase === 0) {
+          row.push(isEvenIdx ? 'FBK' : 'BFK');
+        } else if (phase === 1) {
+          row.push(isEvenIdx ? 'FK' : 'BK');
+        } else if (phase === 2) {
+          row.push(isEvenIdx ? 'BFK' : 'FBK');
+        } else {
+          row.push(isEvenIdx ? 'BK' : 'FK');
+        }
+      }
+      matrix.push(row);
+    }
+    return matrix;
+  }
+
+  if (mode === 'heart') {
+    const halfPeriod = Math.max(2, Math.floor(safeRows / 2));
+    const cycleLen = halfPeriod * 2;
+    for (let r = 0; r < safeRows; r += 1) {
+      const knotCount = getNormalRowKnotCount(safeCount, r);
+      const half = knotCount / 2;
+      const quarter = half / 2;
+      const phase = r % cycleLen;
+      const row: NormalKnotType[] = [];
+      for (let i = 0; i < knotCount; i += 1) {
+        const pos = i + 0.5;
+        const isLeftHalf = pos < half;
+        if (phase < halfPeriod - 1) {
+          // Double top arch lobes expanding from 1/4 and 3/4 axes
+          if (isLeftHalf) {
+            row.push(pos < quarter ? 'BK' : 'FK');
+          } else {
+            row.push(pos < half + quarter ? 'BK' : 'FK');
+          }
+        } else if (phase === halfPeriod - 1) {
+          // Crisp heart waist
+          row.push(isLeftHalf ? 'FBK' : 'BFK');
+        } else {
+          // Tapered V heart point
+          row.push(isLeftHalf ? 'FK' : 'BK');
         }
       }
       matrix.push(row);

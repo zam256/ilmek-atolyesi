@@ -663,37 +663,25 @@ function drawStudioSeamBanner(
       : isDark
         ? '#E67A60'
         : '#B03E26';
-  const pillBg = isDark ? 'rgba(22, 20, 18, 0.94)' : 'rgba(253, 251, 244, 0.96)';
 
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 1.6;
-  ctx.setLineDash([6, 4]);
+  ctx.globalAlpha = 0.42;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 4]);
   ctx.beginPath();
   ctx.moveTo(x1, seamY);
   ctx.lineTo(x2, seamY);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
-  const tw = ctx.measureText(label).width;
-  const pillW = tw + 14;
-  const pillH = 16;
-  const pillX = (x1 + x2 - pillW) * 0.5;
-  const pillY = seamY - pillH * 0.5;
-
-  ctx.beginPath();
-  ctx.roundRect(pillX, pillY, pillW, pillH, 999);
-  ctx.fillStyle = pillBg;
-  ctx.fill();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
+  // Ultra-subtle micro-label tucked into the right margin so it never covers tiles
+  ctx.globalAlpha = 0.72;
   ctx.fillStyle = color;
-  ctx.textAlign = 'center';
+  ctx.font = '600 7.5px "JetBrains Mono", ui-monospace, monospace';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(label, pillX + pillW * 0.5, seamY + 0.5);
+  ctx.fillText(label, x2 + 6, seamY + 0.5);
   ctx.restore();
 }
 
@@ -1166,14 +1154,14 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
 
                 drawStudioSeamBanner(
                   ctx,
-                  metrics.gridLeft - 14,
-                  metrics.gridLeft + metrics.gridW + 14,
+                  metrics.gridLeft - 10,
+                  metrics.gridLeft + metrics.gridW + 10,
                   seamY,
                   s.normalLoop.isSeamless
-                    ? '↻ Başa Sarıyor · Kesintisiz ✓'
+                    ? '↻ Kesintisiz ✓'
                     : !s.normalLoop.hasEvenRows
-                      ? '↻ Başa Sarıyor · Satır Kayması!'
-                      : '↻ Başa Sarıyor · İp Sırası Kayıyor!',
+                      ? '↻ Satır Kayması'
+                      : '↻ İp Kayıyor',
                   s.normalLoop.isSeamless ? 'ok' : 'warn',
                   isDark,
                 );
@@ -1236,14 +1224,14 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
 
                 drawStudioSeamBanner(
                   ctx,
-                  metrics.gridLeft - metrics.cellW * 0.62,
-                  metrics.gridLeft + (s.normalComp.stringCount - 1) * metrics.cellW + metrics.cellW * 0.62,
+                  metrics.gridLeft - metrics.cellW * 0.52,
+                  metrics.gridLeft + (s.normalComp.stringCount - 1) * metrics.cellW + metrics.cellW * 0.52,
                   seamY,
                   s.normalLoop.isSeamless
-                    ? '↻ Başa Sarıyor · Kesintisiz ✓'
+                    ? '↻ Kesintisiz ✓'
                     : !s.normalLoop.hasEvenRows
-                      ? '↻ Başa Sarıyor · Satır Kayması!'
-                      : '↻ Başa Sarıyor · İp Sırası Kayıyor!',
+                      ? '↻ Satır Kayması'
+                      : '↻ İp Kayıyor',
                   s.normalLoop.isSeamless ? 'ok' : 'warn',
                   s.theme === 'dark',
                 );
@@ -1305,12 +1293,10 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
 
               drawStudioSeamBanner(
                 ctx,
-                metrics.gridLeft - 12,
-                metrics.gridLeft + metrics.gridW + 12,
+                metrics.gridLeft - 10,
+                metrics.gridLeft + metrics.gridW + 10,
                 seamY,
-                isEvenRows
-                  ? '↻ Başa Sarıyor · Devam Örgüsü'
-                  : '↻ Başa Sarıyor · Atkı Yönü Ters Döner',
+                isEvenRows ? '↻ Devam' : '↻ Yön Ters',
                 isEvenRows ? 'ok' : 'warn',
                 s.theme === 'dark',
               );

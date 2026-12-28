@@ -2,7 +2,7 @@
   "0": "canvasRenderer.ts",
   "1": "useProjectStore.ts",
   "2": "App.tsx",
-  "3": "animationExporter.ts",
+  "3": "ExportStudio.tsx",
   "4": "with",
   "5": "normalSolver.ts",
   "6": "contracts.ts",
@@ -18,8 +18,8 @@
   "16": "devDependencies",
   "17": "scripts",
   "18": "package.json",
-  "19": "LeftToolbar.tsx",
-  "20": "getSwatchLetter",
+  "19": "StudioCanvas.tsx",
+  "20": "palettes.ts",
   "21": "@tailwindcss/vite",
   "22": "İlmek Atölyesi",
   "23": "desktop.d.ts",
@@ -29,5 +29,9 @@
   "27": "tsconfig.json",
   "28": "baslat.sh",
   "29": "vite-env.d.ts",
-  "30": "presets.ts"
+  "30": "presets.ts",
+  "31": "svgGenerator.ts",
+  "32": "yarnShader.ts",
+  "33": "ThemeMode",
+  "34": "RenderNormalDiagramOptions"
 }

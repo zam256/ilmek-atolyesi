@@ -16,7 +16,15 @@ export type PreviewViewMode = 'bracelet' | 'diagram' | 'split';
 
 export type SaveStatus = 'saved' | 'saving' | 'error';
 
-export type NormalSymmetryMode = 'chevron' | 'diamond';
+export type NormalSymmetryMode =
+  | 'chevron'
+  | 'reverse-chevron'
+  | 'diamond'
+  | 'hourglass'
+  | 'candy-stripe'
+  | 'wave'
+  | 'basket'
+  | 'heart';
 
 export type AlphaDiagramStyle = 'knots' | 'pixels';
 

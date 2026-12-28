@@ -152,35 +152,22 @@ function drawRepeatBoundaryLine(
 ): void {
   ctx.save();
   ctx.strokeStyle = tokens.accent;
-  ctx.globalAlpha = 0.78;
-  ctx.lineWidth = 1.6;
-  ctx.setLineDash([6, 4]);
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
   ctx.beginPath();
   ctx.moveTo(x1, y);
   ctx.lineTo(x2, y);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  const label = `↻ Tekrar ${repeatNumber}`;
-  ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
-  const tw = ctx.measureText(label).width;
-  const pillW = tw + 10;
-  const pillH = 15;
-  const pillX = (labelAlignRightX ?? x2) - pillW;
-  const pillY = y - pillH * 0.5;
-
-  ctx.globalAlpha = 0.94;
-  ctx.fillStyle = tokens.bg === 'transparent' ? '#161412' : tokens.bg;
-  drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 999);
-  ctx.fill();
-  ctx.strokeStyle = tokens.accent;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
+  const label = `↻ ${repeatNumber}x`;
+  ctx.globalAlpha = 0.78;
   ctx.fillStyle = tokens.accent;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, pillX + pillW * 0.5, y + 0.5);
+  ctx.font = '600 8px "JetBrains Mono", ui-monospace, monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(label, labelAlignRightX ?? x2, y - 2.5);
   ctx.restore();
 }
 

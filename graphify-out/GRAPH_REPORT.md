@@ -1,17 +1,17 @@
 # Graph Report - bileklik-sablon  (2026-12-28)
 
 ## Corpus Check
-- 42 files · ~69,828 words
+- 42 files · ~70,490 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 1, .desktop 1)
 
 ## Summary
-- 640 nodes · 1467 edges · 31 communities (28 shown, 3 thin omitted)
+- 639 nodes · 1464 edges · 35 communities (32 shown, 3 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 3 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `20a965fc`
+- Built from commit: `4d32cd19`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,7 +19,7 @@
 - canvasRenderer.ts
 - useProjectStore.ts
 - App.tsx
-- animationExporter.ts
+- ExportStudio.tsx
 - with
 - normalSolver.ts
 - contracts.ts
@@ -35,8 +35,8 @@
 - devDependencies
 - scripts
 - package.json
-- LeftToolbar.tsx
-- getSwatchLetter
+- StudioCanvas.tsx
+- palettes.ts
 - @tailwindcss/vite
 - İlmek Atölyesi
 - desktop.d.ts
@@ -46,6 +46,10 @@
 - tsconfig.json
 - baslat.sh
 - presets.ts
+- svgGenerator.ts
+- yarnShader.ts
+- ThemeMode
+- RenderNormalDiagramOptions
 
 ## God Nodes (most connected - your core abstractions)
 1. `useProjectStore` - 54 edges
@@ -57,40 +61,40 @@
 7. `getSwatchLetter()` - 24 edges
 8. `renderAnimationFrame()` - 22 edges
 9. `compilerOptions` - 20 edges
-10. `exportHighResPng()` - 18 edges
+10. `computeAlphaPattern()` - 18 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `StudioCanvas` --calls--> `cycleNormalKnot()`  [EXTRACTED]
   src/components/studio/StudioCanvas.tsx → src/core/normalEngine.ts
-- `WorkspaceOverlayDrawer()` --calls--> `ExportStudio()`  [EXTRACTED]
-  src/App.tsx → src/components/export/ExportStudio.tsx
-- `ExportStudio()` --calls--> `getProjectRepeatCount()`  [EXTRACTED]
-  src/components/export/ExportStudio.tsx → src/store/useProjectStore.ts
-- `ExportStudio()` --calls--> `useProjectStore`  [EXTRACTED]
-  src/components/export/ExportStudio.tsx → src/store/useProjectStore.ts
-- `handleExportPng()` --calls--> `exportHighResPng()`  [EXTRACTED]
-  src/components/export/ExportStudio.tsx → src/core/exporter/pngExporter.ts
+- `KnotOption` --references--> `NormalKnotType`  [EXTRACTED]
+  src/core/normalSolver.ts → src/types/bracelet.ts
+- `RightInspector()` --calls--> `analyzeNormalLoop()`  [EXTRACTED]
+  src/components/studio/RightInspector.tsx → src/core/normalEngine.ts
+- `RightInspector()` --calls--> `buildNormalLoopClosure()`  [EXTRACTED]
+  src/components/studio/RightInspector.tsx → src/core/normalEngine.ts
+- `RightInspector()` --calls--> `computeNormalPattern()`  [EXTRACTED]
+  src/components/studio/RightInspector.tsx → src/core/normalEngine.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (31 total, 3 thin omitted)
+## Communities (35 total, 3 thin omitted)
 
 ### Community 0 - "canvasRenderer.ts"
-Cohesion: 0.07
-Nodes (72): react, clamp(), formatKnotTypeLabel(), getAlphaSidePadding(), getIdleHoverCaption(), PatternPreviewTab(), REPEAT_OPTIONS, ROLE_META (+64 more)
+Cohesion: 0.06
+Nodes (76): clamp(), formatKnotTypeLabel(), getAlphaSidePadding(), getIdleHoverCaption(), PatternPreviewTab(), REPEAT_OPTIONS, ROLE_META, triggerBlobDownload() (+68 more)
 
 ### Community 1 - "useProjectStore.ts"
-Cohesion: 0.13
-Nodes (28): extractNormalTargetGrid(), listProjects(), seedIfEmpty(), buildDefaultAlpha(), buildDefaultNormal(), buildSymmetryKnots(), buildThumbnailSafe(), createProjectId() (+20 more)
+Cohesion: 0.11
+Nodes (30): generateSymmetryKnots(), clonePaletteSwatches(), getPaletteById(), listProjects(), seedIfEmpty(), buildDefaultAlpha(), buildDefaultNormal(), buildThumbnailSafe() (+22 more)
 
 ### Community 2 - "App.tsx"
-Cohesion: 0.12
-Nodes (21): lucide-react, App(), isEditableTarget(), TAB_KEYS, WorkspaceOverlayDrawer(), WorkspaceOverlayDrawerProps, PrimaryWorkspaceId, TopBar() (+13 more)
+Cohesion: 0.08
+Nodes (35): lucide-react, react, App(), isEditableTarget(), TAB_KEYS, WorkspaceOverlayDrawer(), WorkspaceOverlayDrawerProps, PrimaryWorkspaceId (+27 more)
 
-### Community 3 - "animationExporter.ts"
-Cohesion: 0.09
-Nodes (37): ANIMATION_MODES, BACKGROUND_OPTIONS, ExportStudio(), handleExportGif(), handleExportPng(), handleExportSvg(), handleExportWebm(), formatFileSize() (+29 more)
+### Community 3 - "ExportStudio.tsx"
+Cohesion: 0.14
+Nodes (17): ANIMATION_MODES, BACKGROUND_OPTIONS, ExportStudio(), handleExportGif(), handleExportPng(), handleExportSvg(), handleExportWebm(), formatFileSize() (+9 more)
 
 ### Community 4 - "with"
 Cohesion: 0.06
@@ -98,15 +102,15 @@ Nodes (37): runs-on, steps, strategy, CSC_IDENTITY_AUTO_DISCOVERY, artifact, cmd
 
 ### Community 5 - "normalSolver.ts"
 Cohesion: 0.10
-Nodes (42): generateSymmetryKnots(), getNormalRowKnotCount(), getRepeatCycleCount(), autoSolveNormalFromPixels(), buildCandidateStrings(), pushUnique(), buildColumnFirstAppearanceSeed(), buildFirstAppearanceMirroredSeed() (+34 more)
+Nodes (41): getNormalRowKnotCount(), getRepeatCycleCount(), autoSolveNormalFromPixels(), buildCandidateStrings(), pushUnique(), buildColumnFirstAppearanceSeed(), buildFirstAppearanceMirroredSeed(), buildFrequencyAllocation() (+33 more)
 
 ### Community 6 - "contracts.ts"
-Cohesion: 0.06
-Nodes (38): RenderNormalDiagramAnimatedOptions, AlphaEngineContract, AlphaLayoutOptions, CalculateAlphaYarnFn, CalculateNormalYarnFn, CanvasRendererContract, ComputeAlphaPatternFn, ComputeNormalPatternFn (+30 more)
+Cohesion: 0.07
+Nodes (28): AlphaEngineContract, CalculateAlphaYarnFn, CalculateNormalYarnFn, CanvasRendererContract, ComputeAlphaPatternFn, ComputeNormalPatternFn, CycleNormalKnotFn, DrawRealisticAlphaKnotFn (+20 more)
 
 ### Community 7 - "canvasRenderer.ts"
-Cohesion: 0.07
-Nodes (53): AlphaWeftTabGeometry, buildPaletteLabelMap(), buildStringPathPoints(), distToSegmentSq(), drawAlphaHorizontalArrow(), drawKnotArrow(), drawRepeatBoundaryLine(), drawRoundedPillPath() (+45 more)
+Cohesion: 0.12
+Nodes (19): AlphaWeftTabGeometry, buildStringPathPoints(), distToSegmentSq(), drawAlphaHorizontalArrow(), drawKnotArrow(), drawRoundedRect(), getAlphaThreadMaxSlots(), getAlphaWeftTabGeometry() (+11 more)
 
 ### Community 8 - "build"
 Cohesion: 0.08
@@ -114,7 +118,7 @@ Nodes (25): build, appId, artifactName, directories, files, linux, nsis, product
 
 ### Community 9 - "bracelet.ts"
 Cohesion: 0.12
-Nodes (24): buildNormalLoopClosure(), cycleNormalKnot(), invertMirrorKnot(), KNOT_CYCLE, KnotRuleResult, makeNeutralNormalRow(), resolveKnotRule(), AlphaComputation (+16 more)
+Nodes (27): buildNormalLoopClosure(), cycleNormalKnot(), invertMirrorKnot(), KNOT_CYCLE, KnotRuleResult, makeNeutralNormalRow(), resolveKnotRule(), ProjectStoreState (+19 more)
 
 ### Community 10 - "db.ts"
 Cohesion: 0.19
@@ -152,13 +156,13 @@ Nodes (12): scripts, build, build:dir, build:electron, build:linux, build:win, d
 Cohesion: 0.15
 Nodes (12): dexie@^4.0.11, zustand@^5.0.5, description, desktopName, homepage, main, name, private (+4 more)
 
-### Community 19 - "LeftToolbar.tsx"
-Cohesion: 0.16
-Nodes (15): ALPHA_TOOLS, Divider(), KnotGlyph(), LeftToolbar(), LeftToolbarProps, NORMAL_KNOT_TOOLS, ToolButton(), ToolButtonProps (+7 more)
+### Community 19 - "StudioCanvas.tsx"
+Cohesion: 0.14
+Nodes (28): alphaHoverEquals(), CameraState, clamp(), drawStudioSeamBanner(), easeOutCubic(), evalPaintPulse(), evalPaintSpringScale(), findOriginAtEndCol() (+20 more)
 
-### Community 20 - "getSwatchLetter"
-Cohesion: 0.16
-Nodes (13): getSwatchInfo(), contrastText(), TopStringBar(), TopStringBarProps, clonePaletteSwatches(), CURATED_PALETTES, DEFAULT_PALETTE, DEFAULT_PALETTE_ID (+5 more)
+### Community 20 - "palettes.ts"
+Cohesion: 0.33
+Nodes (5): CURATED_PALETTES, DEFAULT_PALETTE, DEFAULT_PALETTE_ID, ColorSwatch, PalettePreset
 
 ### Community 21 - "@tailwindcss/vite"
 Cohesion: 0.29
@@ -188,23 +192,39 @@ Nodes (3): repository, type, url
 Cohesion: 0.27
 Nodes (10): CHEVRON_KNOTS, createStarterPresets(), ETHNIC_GRID_ROWS, HEART_GRID_ROWS, makeChevronPalette(), makeEthnicPalette(), makeHeartPalette(), makeWavePalette() (+2 more)
 
+### Community 31 - "svgGenerator.ts"
+Cohesion: 0.20
+Nodes (15): ExportVectorSvgFn, GeneratePatternSvgOptions, slugifyFilename(), exportVectorSvg(), parseSvgDimensions(), expandNormalPattern(), alphaHorizontalArrowSvgPath(), buildLegendSvg() (+7 more)
+
+### Community 32 - "yarnShader.ts"
+Cohesion: 0.36
+Nodes (11): DrawRealisticAlphaKnotOptions, DrawRealisticNormalKnotOptions, clamp(), drawRealisticAlphaKnot(), drawRealisticNormalKnot(), drawRoundedRectPath(), drawWovenOvalBody(), Rgb (+3 more)
+
+### Community 33 - "ThemeMode"
+Cohesion: 0.33
+Nodes (6): RenderRealisticBraceletAnimatedOptions, AlphaLayoutOptions, RenderAlphaGridOptions, RenderRealisticBraceletOptions, AlphaHoverState, ThemeMode
+
+### Community 34 - "RenderNormalDiagramOptions"
+Cohesion: 0.50
+Nodes (4): RenderNormalDiagramAnimatedOptions, NormalLayoutOptions, RenderNormalDiagramOptions, NormalHoverState
+
 ## Knowledge Gaps
 - **3 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `canvasRenderer.ts` to `App.tsx`, `animationExporter.ts`, `dependencies`, `package.json`, `LeftToolbar.tsx`, `getSwatchLetter`?**
+- **Why does `react` connect `App.tsx` to `canvasRenderer.ts`, `ExportStudio.tsx`, `dependencies`, `package.json`, `StudioCanvas.tsx`?**
   _High betweenness centrality (0.076) - this node is a cross-community bridge._
 - **Should `canvasRenderer.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.06772151898734177 - nodes in this community are weakly interconnected._
-- **Why does `lucide-react` connect `App.tsx` to `canvasRenderer.ts`, `animationExporter.ts`, `dependencies`, `package.json`, `LeftToolbar.tsx`, `getSwatchLetter`?**
+  _Cohesion score 0.05800588078053996 - nodes in this community are weakly interconnected._
+- **Why does `lucide-react` connect `App.tsx` to `canvasRenderer.ts`, `ExportStudio.tsx`, `dependencies`, `package.json`, `StudioCanvas.tsx`?**
   _High betweenness centrality (0.072) - this node is a cross-community bridge._
 - **Should `useProjectStore.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.12561576354679804 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.11397849462365592 - nodes in this community are weakly interconnected._
 - **Why does `build` connect `build` to `package.json`?**
   _High betweenness centrality (0.060) - this node is a cross-community bridge._
 - **Should `App.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.12433862433862433 - nodes in this community are weakly interconnected._
-- **Should `animationExporter.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.08879492600422834 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08048103607770583 - nodes in this community are weakly interconnected._
+- **Should `ExportStudio.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.1380952380952381 - nodes in this community are weakly interconnected._

@@ -78,15 +78,15 @@
     "semantic_hash": ""
   },
   "src/components/studio/RightInspector.tsx": {
-    "mtime": 1798469777.8485794,
-    "seen": 1798469874.5140734,
-    "ast_hash": "3ddea802a94268ecd3c4ee76cf54686c",
+    "mtime": 1798470432.6263962,
+    "seen": 1798470463.4482396,
+    "ast_hash": "18558fa7e21e48788c48d069e670f0bf",
     "semantic_hash": ""
   },
   "src/components/studio/StudioCanvas.tsx": {
-    "mtime": 1798469777.7285824,
-    "seen": 1798469874.5140743,
-    "ast_hash": "024d007df1738f1b27d987ba102a8d7a",
+    "mtime": 1798470432.4104016,
+    "seen": 1798470463.448241,
+    "ast_hash": "11a9369991dbf64563ee1fbb011fc6c6",
     "semantic_hash": ""
   },
   "src/components/studio/StudioTab.tsx": {
@@ -108,9 +108,9 @@
     "semantic_hash": ""
   },
   "src/core/canvasRenderer.ts": {
-    "mtime": 1798469708.374233,
-    "seen": 1798469874.5140781,
-    "ast_hash": "bbf13206453729093e1e783ff07c69c5",
+    "mtime": 1798470432.519399,
+    "seen": 1798470463.4482455,
+    "ast_hash": "215434d8aa8807744d4a15a690cd11c0",
     "semantic_hash": ""
   },
   "src/core/contracts.ts": {
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "src/core/normalEngine.ts": {
-    "mtime": 1798469655.9904768,
-    "seen": 1798469874.514083,
-    "ast_hash": "ca1cf3c2158b4055b3ae0d5ccba76c0f",
+    "mtime": 1798470432.1794074,
+    "seen": 1798470463.4482515,
+    "ast_hash": "2b85eb1f3462bfcf0a415f2b9259f033",
     "semantic_hash": ""
   },
   "src/core/normalSolver.ts": {
@@ -192,15 +192,15 @@
     "semantic_hash": ""
   },
   "src/store/useProjectStore.ts": {
-    "mtime": 1798469688.9686942,
-    "seen": 1798469874.5140905,
-    "ast_hash": "a0d52d64a83bb84afe30b96958b7c5b9",
+    "mtime": 1798470432.2984045,
+    "seen": 1798470463.448261,
+    "ast_hash": "06f39dc893f586ec61638f53deda73b7",
     "semantic_hash": ""
   },
   "src/types/bracelet.ts": {
-    "mtime": 1798469607.5936234,
-    "seen": 1798469874.5140913,
-    "ast_hash": "46a504a34cf3e138d5fc703e8059627f",
+    "mtime": 1798470432.0594106,
+    "seen": 1798470463.4482625,
+    "ast_hash": "06e3765e380d3e8e90d6c367e16e7f24",
     "semantic_hash": ""
   },
   "src/types/desktop.d.ts": {

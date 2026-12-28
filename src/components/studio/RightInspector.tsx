@@ -924,14 +924,14 @@ export function RightInspector() {
                 <button
                   type="button"
                   onClick={() => applyNormalSymmetry('chevron')}
-                  className="focus-ring flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors hover:bg-[var(--elevated-hover)]"
+                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
                   style={{
                     backgroundColor: 'var(--elevated)',
                     borderColor: 'var(--border)',
                     color: 'var(--text-bright)',
                   }}
                 >
-                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
                     <path
                       d="M2.5 5.5L8 11L13.5 5.5"
                       stroke="var(--petrol-ink)"
@@ -940,20 +940,142 @@ export function RightInspector() {
                       strokeLinejoin="round"
                     />
                   </svg>
-                  Chevron
+                  <span className="truncate">Chevron</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => applyNormalSymmetry('diamond')}
-                  className="focus-ring flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors hover:bg-[var(--elevated-hover)]"
+                  onClick={() => applyNormalSymmetry('reverse-chevron')}
+                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
                   style={{
                     backgroundColor: 'var(--elevated)',
                     borderColor: 'var(--border)',
                     color: 'var(--text-bright)',
                   }}
                 >
-                  <Diamond className="h-3.5 w-3.5" style={{ color: 'var(--amber)' }} />
-                  Baklava
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+                    <path
+                      d="M2.5 10.5L8 5L13.5 10.5"
+                      stroke="var(--amber)"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="truncate">Ters V</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyNormalSymmetry('diamond')}
+                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
+                  style={{
+                    backgroundColor: 'var(--elevated)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-bright)',
+                  }}
+                >
+                  <Diamond className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--amber)' }} />
+                  <span className="truncate">Baklava</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyNormalSymmetry('hourglass')}
+                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
+                  style={{
+                    backgroundColor: 'var(--elevated)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-bright)',
+                  }}
+                >
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+                    <path
+                      d="M3.5 3L12.5 13M12.5 3L3.5 13"
+                      stroke="var(--petrol-ink)"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <span className="truncate">Kum Saati</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyNormalSymmetry('candy-stripe')}
+                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
+                  style={{
+                    backgroundColor: 'var(--elevated)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-bright)',
+                  }}
+                >
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+                    <path
+                      d="M2.5 5L6.5 11M6.5 5L10.5 11M10.5 5L14.5 11"
+                      stroke="var(--amber)"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <span className="truncate">Çapraz Şerit</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyNormalSymmetry('wave')}
+                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
+                  style={{
+                    backgroundColor: 'var(--elevated)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-bright)',
+                  }}
+                >
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+                    <path
+                      d="M5 2.5L11 6L5 9.5L11 13.5"
+                      stroke="var(--petrol-ink)"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="truncate">Dalga</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyNormalSymmetry('basket')}
+                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
+                  style={{
+                    backgroundColor: 'var(--elevated)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-bright)',
+                  }}
+                >
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+                    <path
+                      d="M3 5.5H13M3 10.5H13M5.5 3V13M10.5 3V13"
+                      stroke="var(--amber)"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <span className="truncate">Sepet Örgü</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyNormalSymmetry('heart')}
+                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
+                  style={{
+                    backgroundColor: 'var(--elevated)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-bright)',
+                  }}
+                >
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+                    <path
+                      d="M8 13C8 13 2.5 9.6 2.5 5.8C2.5 4.1 3.8 3 5.3 3C6.4 3 7.4 3.6 8 4.6C8.6 3.6 9.6 3 10.7 3C12.2 3 13.5 4.1 13.5 5.8C13.5 9.6 8 13 8 13Z"
+                      stroke="var(--petrol-ink)"
+                      strokeWidth="1.7"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="truncate">Kalp Kemer</span>
                 </button>
               </div>
             </div>

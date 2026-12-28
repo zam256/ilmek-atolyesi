@@ -1,6 +1,18 @@
+import {
+  analyzeNormalLoop,
+  computeNormalPattern,
+  getNormalRowKnotCount,
+} from './normalEngine';
+import {
+  autoSolveNormalFromPixels,
+  solveNormalKnotsForStrings,
+} from './normalSolver';
 import type {
+  ColorSwatch,
   NormalComputation,
   NormalKnotType,
+  NormalLoopClosureResult,
+  NormalLoopClosureStrategy,
   NormalPatternData,
 } from '../types/bracelet';
 
@@ -17,6 +29,7 @@ interface PatternProfile {
   stringCount: number;
   rowCount: number;
   knots: NormalKnotType[][];
+  origColors: string[][];
   tailRow: [NormalKnotType[] | null, NormalKnotType[] | null];
   headRow: [NormalKnotType[] | null, NormalKnotType[] | null];
   dominantKnot: [NormalKnotType[], NormalKnotType[]];
@@ -24,6 +37,7 @@ interface PatternProfile {
   switchbackRatio: number;
   zeroSwitchbackStyle: boolean;
   isHorizontallySymmetric: boolean;
+  isColorHorizontallySymmetric: boolean;
   detectedPeriods: DetectedPeriod[];
   primaryPeriod: DetectedPeriod | null;
   headRow0Winners: string[];
@@ -62,13 +76,6 @@ interface KnotScoreContext {
   prevRowIsEven: boolean;
   nextRowWinners: string[] | null;
   nextRowIsEven: boolean;
-}
-
-function rowKnotCount(stringCount: number, row: number): number {
-  if (stringCount < 2) return 0;
-  return row % 2 === 0
-    ? Math.floor(stringCount / 2)
-    : Math.floor((stringCount - 1) / 2);
 }
 
 function mirrorHorizontalKnot(knot: NormalKnotType): NormalKnotType {
@@ -125,8 +132,21 @@ function normalizeRow(
   stringCount: number,
   rowIndex: number,
 ): NormalKnotType[] {
-  const count = rowKnotCount(stringCount, rowIndex);
+  const count = getNormalRowKnotCount(stringCount, rowIndex);
   return Array.from({ length: count }, (_, idx) => row?.[idx] ?? 'FK');
+}
+
+function tileKnotsToLength(
+  cycleKnots: readonly NormalKnotType[][],
+  cycleCount: number,
+): NormalKnotType[][] {
+  const tiled: NormalKnotType[][] = [];
+  for (let rep = 0; rep < cycleCount; rep += 1) {
+    for (let r = 0; r < cycleKnots.length; r += 1) {
+      tiled.push(cycleKnots[r].slice());
+    }
+  }
+  return tiled;
 }
 
 function applyKnotRow(
@@ -136,7 +156,7 @@ function applyKnotRow(
 ): { next: string[]; winners: string[] } {
   const stringCount = state.length;
   const isEven = rowIndex % 2 === 0;
-  const count = rowKnotCount(stringCount, rowIndex);
+  const count = getNormalRowKnotCount(stringCount, rowIndex);
   const next = state.slice();
   const winners = new Array<string>(count);
 
@@ -161,7 +181,7 @@ function applySwapMask(
 ): string[] {
   const stringCount = state.length;
   const isEven = rowIndex % 2 === 0;
-  const count = rowKnotCount(stringCount, rowIndex);
+  const count = getNormalRowKnotCount(stringCount, rowIndex);
   const next = state.slice();
 
   for (let idx = 0; idx < count; idx += 1) {
@@ -219,7 +239,7 @@ function routeEagerForward(
     masks.length < maxSteps
   ) {
     const isEven = row % 2 === 0;
-    const count = rowKnotCount(stringCount, row);
+    const count = getNormalRowKnotCount(stringCount, row);
     const mask = new Array<boolean>(count).fill(false);
 
     for (let idx = 0; idx < count; idx += 1) {
@@ -267,7 +287,7 @@ function routeEagerBackward(
     revMasks.length < maxSteps
   ) {
     const isEven = revRow % 2 === 0;
-    const count = rowKnotCount(stringCount, revRow);
+    const count = getNormalRowKnotCount(stringCount, revRow);
     const mask = new Array<boolean>(count).fill(false);
 
     for (let idx = 0; idx < count; idx += 1) {
@@ -304,11 +324,14 @@ export function buildPatternAwareNeutralRow(
   referenceRow?: readonly NormalKnotType[],
 ): NormalKnotType[] {
   const isEven = rowIndex % 2 === 0;
-  const count = rowKnotCount(stringCount, rowIndex);
+  const count = getNormalRowKnotCount(stringCount, rowIndex);
   const row: NormalKnotType[] = [];
 
   for (let idx = 0; idx < count; idx += 1) {
-    const refKnot = referenceRow?.[idx];
+    const refKnot =
+      referenceRow && referenceRow.length > 0
+        ? (referenceRow[idx] ?? referenceRow[referenceRow.length - 1])
+        : undefined;
     if (refKnot) {
       row.push(winnerSideOf(refKnot) === 'left' ? 'FBK' : 'BFK');
     } else {
@@ -320,6 +343,353 @@ export function buildPatternAwareNeutralRow(
   return row;
 }
 
+// --- Layer 1: Visual Color-Pattern Loop Closure ---
+
+function verifyColorExactSeamless(
+  candidate: NormalPatternData,
+  fullTarget: readonly string[][],
+  palette: ColorSwatch[],
+): boolean {
+  if (candidate.rows !== fullTarget.length || candidate.rows <= 0 || candidate.rows % 2 !== 0) {
+    return false;
+  }
+  const checkComp = computeNormalPattern(candidate, palette);
+  if (!checkComp.isRepeating) return false;
+
+  for (let r = 0; r < fullTarget.length; r += 1) {
+    const compRow = checkComp.knots[r];
+    const targetRow = fullTarget[r];
+    if (!compRow || !targetRow || compRow.length !== targetRow.length) return false;
+    for (let idx = 0; idx < targetRow.length; idx += 1) {
+      if (compRow[idx].winnerColorId !== targetRow[idx]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function detectColorPeriods(origColors: readonly string[][]): DetectedPeriod[] {
+  const rowCount = origColors.length;
+  const periods: DetectedPeriod[] = [];
+  const maxPeriod = Math.min(rowCount - 1, 24);
+
+  for (let p = 2; p <= maxPeriod; p += 2) {
+    let matches = 0;
+    let total = 0;
+    let comparable = true;
+
+    for (let r = p; r < rowCount; r += 1) {
+      const curr = origColors[r];
+      const ref = origColors[r % p];
+      if (!curr || !ref || curr.length !== ref.length) {
+        comparable = false;
+        break;
+      }
+      for (let i = 0; i < curr.length; i += 1) {
+        total += 1;
+        if (curr[i] === ref[i]) matches += 1;
+      }
+    }
+
+    if (comparable && total > 0 && matches / total >= 0.95) {
+      periods.push({ period: p, matchRatio: matches / total });
+    }
+  }
+
+  return periods;
+}
+
+function pushUniqueState(
+  list: string[][],
+  seen: Set<string>,
+  state: readonly string[] | undefined,
+): void {
+  if (!state || state.length === 0) return;
+  const key = state.join('\u0001');
+  if (seen.has(key)) return;
+  seen.add(key);
+  list.push(state.slice());
+}
+
+function tryColorPeriodClosure(
+  normal: NormalPatternData,
+  comp: NormalComputation,
+  origColors: string[][],
+  palette: ColorSwatch[],
+): NormalPatternData | null {
+  const stringCount = comp.stringCount;
+  const baseRows = normal.rows;
+  const periods = detectColorPeriods(origColors);
+  if (periods.length === 0) return null;
+
+  const paletteIds = palette.map((s) => s.id);
+
+  for (const { period: p } of periods) {
+    const rem = (p - (baseRows % p)) % p;
+    const predColors: string[][] = [];
+    for (let s = 0; s < rem; s += 1) {
+      const srcIdx = baseRows + s - p;
+      const srcRow = origColors[srcIdx] ?? origColors[(baseRows + s) % p];
+      predColors.push(srcRow.slice());
+    }
+
+    const fullTarget = [...origColors, ...predColors];
+    const totalRows = fullTarget.length;
+    if (totalRows <= 0 || totalRows % 2 !== 0) continue;
+    const cycleCount = totalRows / p;
+
+    // Strategy A: Keep initialStrings & original knots[0..R-1] untouched, solve only predColors
+    if (rem > 0) {
+      const subSolved = solveNormalKnotsForStrings(
+        comp.finalStrings,
+        predColors,
+        stringCount,
+        { preferSeamlessLoop: true },
+      );
+      if (subSolved.mismatches.length === 0) {
+        const candidate: NormalPatternData = {
+          stringCount,
+          rows: totalRows,
+          initialStrings: normal.initialStrings.slice(),
+          knots: [...normal.knots.map((r) => r.slice()), ...subSolved.knots],
+        };
+        if (verifyColorExactSeamless(candidate, fullTarget, palette)) {
+          return candidate;
+        }
+      }
+    }
+
+    // Strategy B: Reuse an existing internal self-closing steady-state cycle (O(N*R))
+    const fullCyclesInOrig = Math.floor(baseRows / p);
+    for (let k = 1; k < fullCyclesInOrig; k += 1) {
+      const startState = comp.rowStates[k * p];
+      const endState = comp.rowStates[(k + 1) * p];
+      if (!startState || !endState || !statesEqual(startState, endState)) continue;
+
+      const cycleKnots = normal.knots
+        .slice(k * p, (k + 1) * p)
+        .map((r, rIdx) => normalizeRow(r, stringCount, k * p + rIdx));
+      const candidate: NormalPatternData = {
+        stringCount,
+        rows: totalRows,
+        initialStrings: startState.slice(),
+        knots: tileKnotsToLength(cycleKnots, cycleCount),
+      };
+      if (verifyColorExactSeamless(candidate, fullTarget, palette)) {
+        return candidate;
+      }
+    }
+
+    // Strategy C1: Solve 1 single period seamlessly from steady-state seed candidates
+    const onePeriodColors = origColors.slice(0, p);
+    const seedCandidates: string[][] = [];
+    const seenSeeds = new Set<string>();
+    for (let k = 1; k <= fullCyclesInOrig; k += 1) {
+      pushUniqueState(seedCandidates, seenSeeds, comp.rowStates[k * p]);
+    }
+    pushUniqueState(seedCandidates, seenSeeds, comp.finalStrings);
+    pushUniqueState(seedCandidates, seenSeeds, comp.initialStrings);
+
+    for (const seed of seedCandidates) {
+      const solved1 = solveNormalKnotsForStrings(seed, onePeriodColors, stringCount, {
+        preferSeamlessLoop: true,
+      });
+      if (solved1.mismatches.length !== 0) continue;
+
+      const onePeriod: NormalPatternData = {
+        stringCount,
+        rows: p,
+        initialStrings: seed.slice(),
+        knots: solved1.knots,
+      };
+      if (!analyzeNormalLoop(onePeriod, palette).isSeamless) continue;
+
+      const candidate: NormalPatternData = {
+        stringCount,
+        rows: totalRows,
+        initialStrings: seed.slice(),
+        knots: tileKnotsToLength(solved1.knots, cycleCount),
+      };
+      if (verifyColorExactSeamless(candidate, fullTarget, palette)) {
+        return candidate;
+      }
+    }
+
+    // Strategy C2: Auto-solve 1 single period seamlessly (bounded for live UI latency)
+    if (stringCount <= 16 && p <= 16) {
+      const auto1 = autoSolveNormalFromPixels(
+        onePeriodColors,
+        stringCount,
+        paletteIds,
+        seedCandidates[0],
+        { preferSeamlessLoop: true },
+      );
+      if (auto1.mismatches.length === 0) {
+        const onePeriod: NormalPatternData = {
+          stringCount,
+          rows: p,
+          initialStrings: auto1.initialStrings.slice(),
+          knots: auto1.knots,
+        };
+        if (analyzeNormalLoop(onePeriod, palette).isSeamless) {
+          const candidate: NormalPatternData = {
+            stringCount,
+            rows: totalRows,
+            initialStrings: auto1.initialStrings.slice(),
+            knots: tileKnotsToLength(auto1.knots, cycleCount),
+          };
+          if (verifyColorExactSeamless(candidate, fullTarget, palette)) {
+            return candidate;
+          }
+        }
+      }
+    }
+
+    // Strategy D: Auto-solve fullTarget directly with loop priority
+    if (stringCount <= 16 && totalRows <= 40) {
+      const autoFull = autoSolveNormalFromPixels(
+        fullTarget,
+        stringCount,
+        paletteIds,
+        seedCandidates[0],
+        { preferSeamlessLoop: true },
+      );
+      if (autoFull.mismatches.length === 0) {
+        const candidate: NormalPatternData = {
+          stringCount,
+          rows: totalRows,
+          initialStrings: autoFull.initialStrings.slice(),
+          knots: autoFull.knots,
+        };
+        if (verifyColorExactSeamless(candidate, fullTarget, palette)) {
+          return candidate;
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function tryColorReflectionClosure(
+  normal: NormalPatternData,
+  comp: NormalComputation,
+  origColors: string[][],
+  palette: ColorSwatch[],
+): NormalPatternData | null {
+  const stringCount = comp.stringCount;
+  const baseRows = normal.rows;
+  if (baseRows < 4) return null;
+
+  const paletteIds = palette.map((s) => s.id);
+  const maxPred = Math.min(baseRows, 16);
+  const minPivot = Math.max(1, Math.floor(baseRows / 2));
+
+  for (let pivot = minPivot; pivot <= baseRows - 2; pivot += 1) {
+    let matches = 0;
+    let total = 0;
+    let comparable = true;
+
+    for (let r = pivot + 1; r < baseRows; r += 1) {
+      const src = 2 * pivot - r;
+      if (src < 0) break;
+      const curr = origColors[r];
+      const ref = origColors[src];
+      if (!curr || !ref || curr.length !== ref.length) {
+        comparable = false;
+        break;
+      }
+      for (let i = 0; i < curr.length; i += 1) {
+        total += 1;
+        if (curr[i] === ref[i]) matches += 1;
+      }
+    }
+
+    if (!comparable || total === 0 || matches / total < 0.95) continue;
+
+    const predColors: string[][] = [];
+    let lastSrc = -1;
+    for (let step = 0; step < maxPred; step += 1) {
+      const dst = baseRows + step;
+      const src = 2 * pivot - dst;
+      if (src < 0) break;
+      predColors.push(origColors[src].slice());
+      lastSrc = src;
+    }
+
+    if (predColors.length === 0) continue;
+
+    const targetVariants: string[][][] = [];
+    if ((baseRows + predColors.length) % 2 === 0) {
+      targetVariants.push(predColors);
+    } else if (lastSrc === 0 && origColors[1] && predColors.length + 1 <= maxPred) {
+      targetVariants.push([...predColors, origColors[1].slice()]);
+    }
+
+    for (const pred of targetVariants) {
+      const fullTarget = [...origColors, ...pred];
+      const totalRows = fullTarget.length;
+
+      // Strategy A: append seamlessly keeping original rows and initialStrings intact
+      const subSolved = solveNormalKnotsForStrings(comp.finalStrings, pred, stringCount, {
+        preferSeamlessLoop: true,
+      });
+      if (subSolved.mismatches.length === 0) {
+        const candidate: NormalPatternData = {
+          stringCount,
+          rows: totalRows,
+          initialStrings: normal.initialStrings.slice(),
+          knots: [...normal.knots.map((r) => r.slice()), ...subSolved.knots],
+        };
+        if (verifyColorExactSeamless(candidate, fullTarget, palette)) {
+          return candidate;
+        }
+      }
+
+      // Strategy D: auto-solve fullTarget seamlessly
+      if (stringCount <= 16 && totalRows <= 40) {
+        const autoFull = autoSolveNormalFromPixels(
+          fullTarget,
+          stringCount,
+          paletteIds,
+          comp.initialStrings,
+          { preferSeamlessLoop: true },
+        );
+        if (autoFull.mismatches.length === 0) {
+          const candidate: NormalPatternData = {
+            stringCount,
+            rows: totalRows,
+            initialStrings: autoFull.initialStrings.slice(),
+            knots: autoFull.knots,
+          };
+          if (verifyColorExactSeamless(candidate, fullTarget, palette)) {
+            return candidate;
+          }
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function tryColorPatternClosure(
+  normal: NormalPatternData,
+  comp: NormalComputation,
+  palette: ColorSwatch[],
+): NormalPatternData | null {
+  if (comp.stringCount < 2 || normal.rows < 4) return null;
+  const origColors = comp.knots.map((row) => row.map((knot) => knot.winnerColorId));
+
+  const periodMatch = tryColorPeriodClosure(normal, comp, origColors, palette);
+  if (periodMatch) return periodMatch;
+
+  return tryColorReflectionClosure(normal, comp, origColors, palette);
+}
+
+// --- Layer 2: Pattern-Aware Knot & Routing Bridge ---
+
 function buildPatternProfile(
   normal: NormalPatternData,
   comp: NormalComputation,
@@ -329,6 +699,7 @@ function buildPatternProfile(
   const normalizedKnots = Array.from({ length: rowCount }, (_, r) =>
     normalizeRow(normal.knots[r], stringCount, r),
   );
+  const origColors = comp.knots.map((row) => row.map((knot) => knot.winnerColorId));
 
   const tailRow: [NormalKnotType[] | null, NormalKnotType[] | null] = [null, null];
   const headRow: [NormalKnotType[] | null, NormalKnotType[] | null] = [null, null];
@@ -354,7 +725,7 @@ function buildPatternProfile(
   const row0 = normalizedKnots[0] ?? [];
 
   for (const parity of [0, 1] as const) {
-    const count = rowKnotCount(stringCount, parity);
+    const count = getNormalRowKnotCount(stringCount, parity);
     for (let idx = 0; idx < count; idx += 1) {
       const weights: Record<NormalKnotType, number> = {
         FK: 0,
@@ -381,7 +752,6 @@ function buildPatternProfile(
       }
 
       if (sampleCount === 0) {
-        // When only row 0 exists (R === 1), borrow nearest orientation from row 0
         const inferred =
           row0.length > 0
             ? row0[Math.min(row0.length - 1, idx)]
@@ -412,6 +782,8 @@ function buildPatternProfile(
   let switchbackCount = 0;
   let symWeightedSum = 0;
   let symWeightTotal = 0;
+  let colorSymWeightedSum = 0;
+  let colorSymWeightTotal = 0;
 
   for (let r = 0; r < rowCount; r += 1) {
     const row = normalizedKnots[r];
@@ -422,17 +794,30 @@ function buildPatternProfile(
     const weight = r >= rowCount - 4 || r < 2 ? 2 : 1;
     symWeightedSum += rowSymmetryRatio(row) * weight;
     symWeightTotal += weight;
+
+    const colorRow = origColors[r];
+    if (colorRow && colorRow.length > 0) {
+      const half = Math.floor(colorRow.length / 2);
+      let rowMatches = 0;
+      for (let i = 0; i < half; i += 1) {
+        if (colorRow[i] === colorRow[colorRow.length - 1 - i]) rowMatches += 1;
+      }
+      const ratio = half > 0 ? rowMatches / half : 1;
+      colorSymWeightedSum += ratio * weight;
+      colorSymWeightTotal += weight;
+    }
   }
 
   const switchbackRatio = totalKnots > 0 ? switchbackCount / totalKnots : 0;
   const zeroSwitchbackStyle = switchbackRatio < 0.03;
   const knotSymScore = symWeightTotal > 0 ? symWeightedSum / symWeightTotal : 0;
-  const isHorizontallySymmetric =
-    knotSymScore >= 0.78 &&
-    isPalindrome(comp.initialStrings) &&
-    isPalindrome(comp.finalStrings);
+  const colorSymScore =
+    colorSymWeightTotal > 0 ? colorSymWeightedSum / colorSymWeightTotal : 0;
+  const strandsPalindrome =
+    isPalindrome(comp.initialStrings) && isPalindrome(comp.finalStrings);
+  const isHorizontallySymmetric = knotSymScore >= 0.78 && strandsPalindrome;
+  const isColorHorizontallySymmetric = colorSymScore >= 0.85 && strandsPalindrome;
 
-  // Detect confirmed even periods p < R where rows p..R-1 repeat rows r % p
   const detectedPeriods: DetectedPeriod[] = [];
   const maxPeriod = Math.min(rowCount - 1, 12);
   for (let p = 2; p <= maxPeriod; p += 2) {
@@ -459,6 +844,7 @@ function buildPatternProfile(
     stringCount,
     rowCount,
     knots: normalizedKnots,
+    origColors,
     tailRow,
     headRow,
     dominantKnot,
@@ -466,6 +852,7 @@ function buildPatternProfile(
     switchbackRatio,
     zeroSwitchbackStyle,
     isHorizontallySymmetric,
+    isColorHorizontallySymmetric,
     detectedPeriods,
     primaryPeriod,
     headRow0Winners,
@@ -587,11 +974,14 @@ function realizeSwapSchedule(
     const isEven = parity === 0;
     const state = states[b];
     const mask = swapMasks[b];
-    const count = rowKnotCount(stringCount, rowIndex);
+    const count = getNormalRowKnotCount(stringCount, rowIndex);
     const prevRowWinners = b === 0 ? profile.lastRowWinners : chosenWinners[b - 1];
     const prevRowIsEven = (rowIndex - 1) % 2 === 0;
     const progress = (b + 1) / (length + 1);
-    const enforceSym = profile.isHorizontallySymmetric && isPalindrome(state);
+    const statePalindrome = isPalindrome(state);
+    const enforceKnotSym = profile.isHorizontallySymmetric && statePalindrome;
+    const enforceColorSym =
+      !enforceKnotSym && profile.isColorHorizontallySymmetric && statePalindrome;
 
     const rowKnots = new Array<NormalKnotType>(count);
     const rowWinners = new Array<string>(count);
@@ -603,7 +993,36 @@ function realizeSwapSchedule(
       return mask[idx] ? SWAP_KNOTS : STAY_KNOTS;
     };
 
-    if (enforceSym) {
+    const pickCenter = (cIdx: number): void => {
+      const leftCol = isEven ? cIdx * 2 : cIdx * 2 + 1;
+      const allow = allowedFor(cIdx);
+      let bestKnot: NormalKnotType = allow[0];
+      let bestScore = -Infinity;
+      for (const knot of allow) {
+        const s = scoreKnotChoice(knot, {
+          rowIndex,
+          parity,
+          idx: cIdx,
+          leftColor: state[leftCol],
+          rightColor: state[leftCol + 1],
+          progress,
+          profile,
+          prevRowWinners,
+          prevRowIsEven,
+          nextRowWinners,
+          nextRowIsEven,
+        });
+        if (s > bestScore) {
+          bestScore = s;
+          bestKnot = knot;
+        }
+      }
+      rowKnots[cIdx] = bestKnot;
+      rowWinners[cIdx] =
+        winnerSideOf(bestKnot) === 'left' ? state[leftCol] : state[leftCol + 1];
+    };
+
+    if (enforceKnotSym) {
       const half = Math.floor(count / 2);
       for (let idx = 0; idx < half; idx += 1) {
         const mIdx = count - 1 - idx;
@@ -660,47 +1079,30 @@ function realizeSwapSchedule(
       }
 
       if (count % 2 === 1) {
-        const cIdx = half;
-        const leftCol = isEven ? cIdx * 2 : cIdx * 2 + 1;
-        const allow = allowedFor(cIdx);
-        let bestKnot: NormalKnotType = allow[0];
-        let bestScore = -Infinity;
-        for (const knot of allow) {
-          const s = scoreKnotChoice(knot, {
-            rowIndex,
-            parity,
-            idx: cIdx,
-            leftColor: state[leftCol],
-            rightColor: state[leftCol + 1],
-            progress,
-            profile,
-            prevRowWinners,
-            prevRowIsEven,
-            nextRowWinners,
-            nextRowIsEven,
-          });
-          if (s > bestScore) {
-            bestScore = s;
-            bestKnot = knot;
-          }
-        }
-        rowKnots[cIdx] = bestKnot;
-        rowWinners[cIdx] =
-          winnerSideOf(bestKnot) === 'left' ? state[leftCol] : state[leftCol + 1];
+        pickCenter(half);
       }
-    } else {
-      for (let idx = 0; idx < count; idx += 1) {
-        const leftCol = isEven ? idx * 2 : idx * 2 + 1;
-        const allow = allowedFor(idx);
-        let bestKnot: NormalKnotType = allow[0];
+    } else if (enforceColorSym) {
+      const half = Math.floor(count / 2);
+      for (let idx = 0; idx < half; idx += 1) {
+        const mIdx = count - 1 - idx;
+        const leftColL = isEven ? idx * 2 : idx * 2 + 1;
+        const leftColR = isEven ? mIdx * 2 : mIdx * 2 + 1;
+        const allowL = allowedFor(idx);
+        const allowR = allowedFor(mIdx);
+
+        let bestL: NormalKnotType = allowL[0];
+        let bestR: NormalKnotType = allowR[0];
         let bestScore = -Infinity;
-        for (const knot of allow) {
-          const s = scoreKnotChoice(knot, {
+
+        for (const kL of allowL) {
+          const winnerL =
+            winnerSideOf(kL) === 'left' ? state[leftColL] : state[leftColL + 1];
+          const sL = scoreKnotChoice(kL, {
             rowIndex,
             parity,
             idx,
-            leftColor: state[leftCol],
-            rightColor: state[leftCol + 1],
+            leftColor: state[leftColL],
+            rightColor: state[leftColL + 1],
             progress,
             profile,
             prevRowWinners,
@@ -708,14 +1110,45 @@ function realizeSwapSchedule(
             nextRowWinners,
             nextRowIsEven,
           });
-          if (s > bestScore) {
-            bestScore = s;
-            bestKnot = knot;
+          for (const kR of allowR) {
+            const winnerR =
+              winnerSideOf(kR) === 'left' ? state[leftColR] : state[leftColR + 1];
+            const sR = scoreKnotChoice(kR, {
+              rowIndex,
+              parity,
+              idx: mIdx,
+              leftColor: state[leftColR],
+              rightColor: state[leftColR + 1],
+              progress,
+              profile,
+              prevRowWinners,
+              prevRowIsEven,
+              nextRowWinners,
+              nextRowIsEven,
+            });
+            const colorBonus = winnerL === winnerR ? 3.6 : 0;
+            if (sL + sR + colorBonus > bestScore) {
+              bestScore = sL + sR + colorBonus;
+              bestL = kL;
+              bestR = kR;
+            }
           }
         }
-        rowKnots[idx] = bestKnot;
+
+        rowKnots[idx] = bestL;
+        rowKnots[mIdx] = bestR;
         rowWinners[idx] =
-          winnerSideOf(bestKnot) === 'left' ? state[leftCol] : state[leftCol + 1];
+          winnerSideOf(bestL) === 'left' ? state[leftColL] : state[leftColL + 1];
+        rowWinners[mIdx] =
+          winnerSideOf(bestR) === 'left' ? state[leftColR] : state[leftColR + 1];
+      }
+
+      if (count % 2 === 1) {
+        pickCenter(half);
+      }
+    } else {
+      for (let idx = 0; idx < count; idx += 1) {
+        pickCenter(idx);
       }
     }
 
@@ -723,12 +1156,10 @@ function realizeSwapSchedule(
     chosenWinners[b] = rowWinners;
   };
 
-  // Pass 1: forward with repeat 2 row 0 winners anchored at the final bridge row
   for (let b = 0; b < length; b += 1) {
     const isLast = b === length - 1;
     pickRow(b, isLast ? profile.headRow0Winners : null, isLast);
   }
-  // Pass 2: backward refinement with realized next-row winners
   for (let b = length - 2; b >= 0; b -= 1) {
     pickRow(b, chosenWinners[b + 1], (startRow + b + 1) % 2 === 0);
   }
@@ -872,7 +1303,7 @@ export function buildPatternAwareNormalBridge(
   const targetState = comp.initialStrings.slice();
   const profile = buildPatternProfile(normal, comp);
   const maxRouteSteps = stringCount + 4;
-  const maxContSteps = Math.min(Math.max(stringCount, 8), 14);
+  const maxContSteps = Math.min(Math.max(stringCount * 2, 16), 24);
   const rawCandidates: RawCandidate[] = [];
 
   // Family 1a: confirmed periodic continuation (p = 2, 4, ..., 12)
@@ -920,7 +1351,7 @@ export function buildPatternAwareNormalBridge(
     }
   }
 
-  // Family 2: partial reflection completion (e.g. half-finished diamond/wave/hourglass)
+  // Family 2: partial reflection completion (+ short tail routing if src hits 0 early)
   const minPivot = Math.max(0, Math.floor(baseRows / 2) - 1);
   for (let pivot = minPivot; pivot < baseRows; pivot += 1) {
     let refMatches = 0;
@@ -941,6 +1372,8 @@ export function buildPatternAwareNormalBridge(
 
     let state = startState.slice();
     const acc: NormalKnotType[][] = [];
+    let matchedExact = false;
+
     for (let step = 0; step < maxContSteps; step += 1) {
       const dst = baseRows + step;
       const src = 2 * pivot - dst;
@@ -949,6 +1382,7 @@ export function buildPatternAwareNormalBridge(
       acc.push(row);
       state = applyKnotRow(state, row, dst).next;
       if (statesEqual(state, targetState)) {
+        matchedExact = true;
         const isHighRef = refRatio >= 0.7;
         if ((baseRows + acc.length) % 2 === 0) {
           rawCandidates.push({
@@ -959,7 +1393,7 @@ export function buildPatternAwareNormalBridge(
           });
         } else {
           const neutralMask = new Array<boolean>(
-            rowKnotCount(stringCount, baseRows + acc.length),
+            getNormalRowKnotCount(stringCount, baseRows + acc.length),
           ).fill(false);
           const neutralRow = realizeSwapSchedule(
             state,
@@ -975,6 +1409,31 @@ export function buildPatternAwareNormalBridge(
           });
         }
         break;
+      }
+    }
+
+    if (!matchedExact && acc.length > 0 && !statesEqual(state, targetState)) {
+      const remStartRow = baseRows + acc.length;
+      const remStartParity = (remStartRow % 2) as 0 | 1;
+      const tailFwd = routeEagerForward(state, targetState, remStartParity, 0, 4);
+      if (tailFwd && tailFwd.length > 0 && (remStartRow + tailFwd.length) % 2 === 0) {
+        const tailKnots = realizeSwapSchedule(state, tailFwd, remStartRow, profile);
+        rawCandidates.push({
+          kind: `reflect-p${pivot}+fwd`,
+          knots: [...acc.map((r) => r.slice()), ...tailKnots],
+          exactMotifBonus: refRatio >= 0.7 ? 3.5 * refRatio : 0.5,
+          isExactMotif: false,
+        });
+      }
+      const tailBwd = routeEagerBackward(state, targetState, remStartParity, 1, 4);
+      if (tailBwd && tailBwd.length > 0 && (remStartRow + tailBwd.length) % 2 === 0) {
+        const tailKnots = realizeSwapSchedule(state, tailBwd, remStartRow, profile);
+        rawCandidates.push({
+          kind: `reflect-p${pivot}+bwd`,
+          knots: [...acc.map((r) => r.slice()), ...tailKnots],
+          exactMotifBonus: refRatio >= 0.7 ? 3.5 * refRatio : 0.5,
+          isExactMotif: false,
+        });
       }
     }
   }
@@ -998,7 +1457,6 @@ export function buildPatternAwareNormalBridge(
     routeEagerBackward(startState, targetState, startParity, 1, maxRouteSteps),
   );
 
-  // Tail-seeded schedules (1 and 2 rows before routing)
   for (const seedLen of [1, 2] as const) {
     if (seedLen === 2 && (!profile.tailRow[0] || !profile.tailRow[1])) continue;
     const seedMasks: boolean[][] = [];
@@ -1032,7 +1490,6 @@ export function buildPatternAwareNormalBridge(
     }
   }
 
-  // Head-lead-in schedule (final odd bridge row mimics row 1 entering row 0)
   if (profile.headRow[1]) {
     const lead1Mask = profile.headRow[1].map(isSwapKnot);
     const preTarget1 = applySwapMask(targetState, lead1Mask, 1);
@@ -1089,12 +1546,20 @@ export function buildPatternAwareNormalBridge(
   let bestScore = -Infinity;
 
   for (const item of evaluated) {
-    const maxAllowed = item.isExactMotif
-      ? Math.min(minRows + 4, Math.max(8, stringCount), Math.max(baseRows, 8))
-      : minRows + 2;
+    const isPureExactContinuation =
+      item.isExactMotif && item.foreignSwitchbacks === 0 && item.deadNeutralRows === 0;
+    const maxAllowed = isPureExactContinuation
+      ? maxContSteps
+      : item.isExactMotif
+        ? Math.min(minRows + 4, Math.max(8, stringCount), Math.max(baseRows, 8))
+        : minRows + 2;
     if (item.addedRows > maxAllowed) continue;
 
-    const lengthPenaltyRate = item.isExactMotif ? 2.4 : 3.6;
+    const lengthPenaltyRate = isPureExactContinuation
+      ? 0.85
+      : item.isExactMotif
+        ? 2.4
+        : 3.6;
     let score =
       item.avgKnotScore * 3.0 +
       item.colorFlowRatio * 3.5 +
@@ -1114,4 +1579,105 @@ export function buildPatternAwareNormalBridge(
   }
 
   return best.knots;
+}
+
+/**
+ * Closes a Normal pattern into a seamless even-row repeating loop using either:
+ * - `'bridge'`: visual color-period / reflection closure first, then pattern-aware knot bridge
+ * - `'mirror'`: exact permutation inverse preserving row parity and neighbor orientation
+ */
+export function buildNormalLoopClosure(
+  normal: NormalPatternData,
+  palette: ColorSwatch[],
+  strategy: NormalLoopClosureStrategy,
+): NormalLoopClosureResult {
+  const currentAnalysis = analyzeNormalLoop(normal, palette);
+  if (currentAnalysis.isSeamless) {
+    return {
+      normal: {
+        stringCount: normal.stringCount,
+        rows: normal.rows,
+        initialStrings: normal.initialStrings.slice(),
+        knots: normal.knots.map((row) => row.slice()),
+      },
+      addedRows: 0,
+      strategy,
+      isSeamless: true,
+    };
+  }
+
+  const N = Math.max(0, normal.stringCount);
+
+  if (strategy === 'bridge') {
+    const comp = computeNormalPattern(normal, palette);
+
+    // Layer 1: exact visible color-period / color-reflection closure (handles Pixel Mode steady-state)
+    const colorClosed = tryColorPatternClosure(normal, comp, palette);
+    if (colorClosed) {
+      return {
+        normal: colorClosed,
+        addedRows: Math.max(0, colorClosed.rows - normal.rows),
+        strategy,
+        isSeamless: true,
+      };
+    }
+
+    // Layer 2: pattern-aware knot continuation, reflection, and routing bridge
+    const extraKnots = buildPatternAwareNormalBridge(normal, comp);
+    const nextNormal: NormalPatternData = {
+      stringCount: normal.stringCount,
+      rows: normal.rows + extraKnots.length,
+      initialStrings: normal.initialStrings.slice(),
+      knots: [...normal.knots.map((r) => r.slice()), ...extraKnots],
+    };
+
+    return {
+      normal: nextNormal,
+      addedRows: extraKnots.length,
+      strategy,
+      isSeamless: analyzeNormalLoop(nextNormal, palette).isSeamless,
+    };
+  }
+
+  // Mirror closure: exact permutation inverse preserving row parity
+  const R = normal.rows;
+  const outKnots = normal.knots.map((row) => row.slice());
+  const lastRow = R > 0 ? normal.knots[R - 1] ?? [] : [];
+  const lastRowHasNoSwaps =
+    R >= 2 &&
+    lastRow.length === getNormalRowKnotCount(N, R - 1) &&
+    lastRow.every((k) => k === 'FBK' || k === 'BFK');
+
+  if (lastRowHasNoSwaps) {
+    for (let r = R - 2; r >= 0; r -= 1) {
+      outKnots.push((normal.knots[r] ?? []).map(invertMirrorKnot));
+    }
+    if (outKnots.length % 2 !== 0) {
+      outKnots.push(
+        buildPatternAwareNeutralRow(N, outKnots.length, outKnots[outKnots.length - 1]),
+      );
+    }
+  } else {
+    outKnots.push(buildPatternAwareNeutralRow(N, outKnots.length, normal.knots[R - 1]));
+    for (let r = R - 1; r >= 0; r -= 1) {
+      outKnots.push((normal.knots[r] ?? []).map(invertMirrorKnot));
+    }
+    outKnots.push(
+      buildPatternAwareNeutralRow(N, outKnots.length, outKnots[outKnots.length - 1]),
+    );
+  }
+
+  const nextNormal: NormalPatternData = {
+    stringCount: normal.stringCount,
+    rows: outKnots.length,
+    initialStrings: normal.initialStrings.slice(),
+    knots: outKnots,
+  };
+
+  return {
+    normal: nextNormal,
+    addedRows: Math.max(0, outKnots.length - normal.rows),
+    strategy,
+    isSeamless: analyzeNormalLoop(nextNormal, palette).isSeamless,
+  };
 }

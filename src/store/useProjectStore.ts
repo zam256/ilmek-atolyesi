@@ -26,7 +26,8 @@ import {
   applyCustomTemplateToProject,
   captureCustomTemplateFromProject,
 } from '../core/customTemplates';
-import { buildNormalLoopClosure, generateSymmetryKnots } from '../core/normalEngine';
+import { buildNormalLoopClosure } from '../core/normalBridge';
+import { analyzeNormalLoop, generateSymmetryKnots } from '../core/normalEngine';
 import {
   autoSolveNormalFromPixels,
   extractNormalTargetGrid,
@@ -1224,8 +1225,9 @@ export const useProjectStore = create<ProjectStoreState>()(
           if (!project.normal) {
             return { addedRows: 0, isSeamless: false };
           }
+          const wasSeamless = analyzeNormalLoop(project.normal, project.palette).isSeamless;
           const closed = buildNormalLoopClosure(project.normal, project.palette, strategy);
-          if (closed.addedRows > 0) {
+          if (closed.addedRows > 0 || (!wasSeamless && closed.isSeamless)) {
             updateProject(
               (draft) => {
                 draft.normal = closed.normal;

@@ -1370,7 +1370,9 @@ export const PatternPreviewTab: React.FC = () => {
                           showToast(
                             closed.isSeamless ? 'success' : 'error',
                             closed.isSeamless
-                              ? `+${closed.addedRows} geçiş satırıyla döngü kapatıldı.`
+                              ? closed.addedRows === 0
+                                ? 'Örüntü başlangıcı hizalandı — döngü kapatıldı.'
+                                : `+${closed.addedRows} geçiş satırıyla döngü kapatıldı.`
                               : 'Döngü kapatılamadı.',
                           );
                         }}

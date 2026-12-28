@@ -1,8 +1,4 @@
 import { getSwatchLetter } from '../data/palettes';
-import {
-  buildPatternAwareNeutralRow,
-  buildPatternAwareNormalBridge,
-} from './normalBridge';
 import type {
   ColorSwatch,
   NormalComputation,
@@ -10,8 +6,6 @@ import type {
   NormalKnotResult,
   NormalKnotType,
   NormalLoopAnalysis,
-  NormalLoopClosureResult,
-  NormalLoopClosureStrategy,
   NormalPatternData,
   NormalSegment,
   NormalStringPath,
@@ -386,20 +380,6 @@ export function getRepeatCycleCount(
   return null;
 }
 
-function makeNeutralNormalRow(
-  stringCount: number,
-  rowIndex: number,
-  referenceRow?: readonly NormalKnotType[],
-): NormalKnotType[] {
-  return buildPatternAwareNeutralRow(stringCount, rowIndex, referenceRow);
-}
-
-function invertMirrorKnot(knotType: NormalKnotType): NormalKnotType {
-  if (knotType === 'FK') return 'BK';
-  if (knotType === 'BK') return 'FK';
-  return knotType;
-}
-
 /**
  * Repeats a Normal pattern `repeatCount` times while protecting row parity for
  * odd-row patterns so row knot counts always match `getNormalRowKnotCount`.
@@ -483,92 +463,6 @@ export function analyzeNormalLoop(
     mismatchedIndices,
     initialStrings: comp.initialStrings.slice(),
     finalStrings: comp.finalStrings.slice(),
-  };
-}
-
-/**
- * Appends the minimal transition bridge or exact mirror inverse rows needed so
- * the ending strand order and row parity match row 1 seamlessly.
- */
-export function buildNormalLoopClosure(
-  normal: NormalPatternData,
-  palette: ColorSwatch[],
-  strategy: NormalLoopClosureStrategy,
-): NormalLoopClosureResult {
-  const currentAnalysis = analyzeNormalLoop(normal, palette);
-  if (currentAnalysis.isSeamless) {
-    return {
-      normal: {
-        stringCount: normal.stringCount,
-        rows: normal.rows,
-        initialStrings: normal.initialStrings.slice(),
-        knots: normal.knots.map((row) => row.slice()),
-      },
-      addedRows: 0,
-      strategy,
-      isSeamless: true,
-    };
-  }
-
-  const N = Math.max(0, normal.stringCount);
-
-  if (strategy === 'bridge') {
-    const comp = computeNormalPattern(normal, palette);
-    const extraKnots = buildPatternAwareNormalBridge(normal, comp);
-
-    const nextNormal: NormalPatternData = {
-      stringCount: normal.stringCount,
-      rows: normal.rows + extraKnots.length,
-      initialStrings: normal.initialStrings.slice(),
-      knots: [...normal.knots.map((r) => r.slice()), ...extraKnots],
-    };
-
-    return {
-      normal: nextNormal,
-      addedRows: extraKnots.length,
-      strategy,
-      isSeamless: analyzeNormalLoop(nextNormal, palette).isSeamless,
-    };
-  }
-
-  // Mirror closure: exact permutation inverse preserving row parity
-  const R = normal.rows;
-  const outKnots = normal.knots.map((row) => row.slice());
-  const lastRow = R > 0 ? normal.knots[R - 1] ?? [] : [];
-  const lastRowHasNoSwaps =
-    R >= 2 && lastRow.every((k) => k === 'FBK' || k === 'BFK');
-
-  if (lastRowHasNoSwaps) {
-    for (let r = R - 2; r >= 0; r -= 1) {
-      outKnots.push((normal.knots[r] ?? []).map(invertMirrorKnot));
-    }
-    if (outKnots.length % 2 !== 0) {
-      outKnots.push(
-        makeNeutralNormalRow(N, outKnots.length, outKnots[outKnots.length - 1]),
-      );
-    }
-  } else {
-    outKnots.push(makeNeutralNormalRow(N, outKnots.length, normal.knots[R - 1]));
-    for (let r = R - 1; r >= 0; r -= 1) {
-      outKnots.push((normal.knots[r] ?? []).map(invertMirrorKnot));
-    }
-    outKnots.push(
-      makeNeutralNormalRow(N, outKnots.length, outKnots[outKnots.length - 1]),
-    );
-  }
-
-  const nextNormal: NormalPatternData = {
-    stringCount: normal.stringCount,
-    rows: outKnots.length,
-    initialStrings: normal.initialStrings.slice(),
-    knots: outKnots,
-  };
-
-  return {
-    normal: nextNormal,
-    addedRows: Math.max(0, outKnots.length - normal.rows),
-    strategy,
-    isSeamless: analyzeNormalLoop(nextNormal, palette).isSeamless,
   };
 }
 

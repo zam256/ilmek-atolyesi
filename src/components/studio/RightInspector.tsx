@@ -19,9 +19,9 @@ import {
 } from 'lucide-react';
 import { getProjectRepeatCount, useProjectStore } from '../../store/useProjectStore';
 import { CURATED_PALETTES, getSwatchLetter } from '../../data/palettes';
+import { buildNormalLoopClosure } from '../../core/normalBridge';
 import {
   analyzeNormalLoop,
-  buildNormalLoopClosure,
   computeNormalPattern,
 } from '../../core/normalEngine';
 import { computeNormalTemplatePreviewRows } from '../../core/customTemplates';
@@ -1081,7 +1081,9 @@ export function RightInspector() {
                           const res = closeNormalLoop('bridge');
                           setLoopFeedback(
                             res.isSeamless
-                              ? `+${res.addedRows} geçiş satırıyla döngü kapatıldı ✓`
+                              ? res.addedRows === 0
+                                ? 'Örüntü başlangıcı hizalandı — döngü ek satırsız kapatıldı ✓'
+                                : `+${res.addedRows} geçiş satırıyla döngü kapatıldı ✓`
                               : `+${res.addedRows} satır eklendi.`,
                           );
                         }}

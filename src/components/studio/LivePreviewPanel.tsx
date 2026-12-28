@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, CircleDot, Columns2, Sparkles, Wand2, X } from 'lucide-react';
+import { BraceletViewer } from '../three/BraceletViewer';
+import { ArrowRight, Box, Sparkles, Wand2, X } from 'lucide-react';
 import {
   getProjectRepeatCount,
   getProjectSizing,
@@ -20,7 +21,7 @@ import {
 } from '../../core/canvasRenderer';
 
 const REPEAT_OPTIONS = [1, 2, 3, 4, 6] as const;
-type LivePreviewMode = 'bracelet' | 'diagram' | 'both';
+type LivePreviewMode = 'bracelet' | 'diagram' | 'both' | '3d';
 
 function syncCanvasDpr(
   canvas: HTMLCanvasElement,
@@ -318,13 +319,13 @@ export function LivePreviewPanel() {
         </button>
       </div>
 
-      {/* 3-pill mode switcher: Gerçekçi | Şablon | İkisi */}
+      {/* Preview modes */}
       <div
         className="shrink-0 space-y-2 border-b px-2.5 py-2"
         style={{ borderColor: 'var(--border)' }}
       >
         <div
-          className="grid grid-cols-3 gap-1 rounded-lg border p-0.5"
+          className="grid grid-cols-[1.3fr_1fr_1fr_.8fr] gap-0.5 rounded-lg border p-0.5"
           style={{
             backgroundColor: 'var(--elevated)',
             borderColor: 'var(--border)',
@@ -365,7 +366,6 @@ export function LivePreviewPanel() {
                 : { color: 'var(--muted)' }
             }
           >
-            <CircleDot className="h-3 w-3 shrink-0" />
             <span>Şablon</span>
           </button>
           <button
@@ -383,11 +383,17 @@ export function LivePreviewPanel() {
                 : { color: 'var(--muted)' }
             }
           >
-            <Columns2 className="h-3 w-3 shrink-0" />
             <span>İkisi</span>
+          </button>
+          <button type="button" role="tab" title="3B Görünüm" aria-selected={mode === '3d'}
+            onClick={() => setMode('3d')}
+            className="focus-ring flex cursor-pointer items-center justify-center gap-1 rounded-md py-1 text-[10px] font-semibold"
+            style={mode === '3d' ? { background: 'var(--amber)', color: 'var(--amber-ink)' } : { color: 'var(--muted)' }}>
+            <Box size={12}/>3B
           </button>
         </div>
 
+        {mode !== '3d' && <>
         {/* Shared repeat pill controls (applies to both diagram & realistic views) */}
         <div className="flex items-center justify-between gap-1.5">
           <div
@@ -470,8 +476,10 @@ export function LivePreviewPanel() {
             </span>
           ) : null}
         </div>
+        </>}
       </div>
 
+      {mode === '3d' ? <BraceletViewer key={project.id} /> : <>
       {/* Live canvas viewport(s) */}
       <div className="flex min-h-0 flex-1 flex-col gap-2 p-2.5">
         {(mode === 'diagram' || mode === 'both') && (
@@ -649,6 +657,7 @@ export function LivePreviewPanel() {
           <ArrowRight className="h-3.5 w-3.5" />
         </button>
       </div>
+      </>}
     </aside>
   );
 }

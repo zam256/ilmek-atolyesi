@@ -18,13 +18,16 @@ function surface(w, h) {
 }
 
 // A seamless, twisted ply relief. The finer ridges follow each turn of yarn.
-function relief() {
+function relief(strength) {
   const ctx = surface(512, 128).getContext('2d');
   const img = ctx.createImageData(512, 128);
   for (let i = 0; i < 512 * 128; i++) {
     const u = (i % 512) / 512, v = Math.floor(i / 512) / 128;
     const t = tau * (v * 4 - u * 6);
-    const value = 145 + 54 * cos(t) + 23 * sin(8*t + sin(tau*u*3)) + 11 * sin(19*t + tau*u);
+    const twist = tau*(v*3-u*3) + .34*sin(tau*u*2);
+    const strand = 1-Math.pow(.5+.5*cos(twist),4);
+    const fiber = sin(6*twist + sin(tau*u*3)) + .7*sin(11*twist + tau*u) + .45*sin(19*t);
+    const value = 249 - strength*(125*(1-strand) + 25 - 22*fiber);
     img.data.set([value, value, value, 255], i*4);
   }
   ctx.putImageData(img, 0, 0);
@@ -47,7 +50,7 @@ function winding(direction, radius, detail) {
       const y = radius*sin(b) + direction*.029*sin(a);
       positions.push(x, y, z);
       normals.push(cos(b)*sin(a), sin(b), cos(b)*cos(a));
-      const shade = .58 + .42*Math.max(0,cos(b));
+      const shade = .36 + .64*Math.max(0,cos(b));
       colors.push(shade,shade,shade);
       uv.push(i/n, j/sides);
       const f = i*(sides+1)+j;
@@ -65,11 +68,13 @@ function bracelet(model, opt) {
   const group = new T.Group();
   const { width, rows, stitches, normal } = model;
   const circular = opt.form !== 'Düz';
-  const detail = ['Düşük','Orta','Yüksek'].indexOf(opt.quality);
+  // Bound the tessellation cost of long multi-repeat Alpha charts.
+  const detail = Math.min(['Düşük','Orta','Yüksek'].indexOf(opt.quality),
+    stitches.length > 5500 ? 0 : stitches.length > 2300 ? 1 : 2);
   const [roughness, metalness, radius, strength] = fibers[opt.fiber];
-  const map = relief();
+  const map = relief(strength);
   const yarn = new T.MeshStandardMaterial({ vertexColors: true, roughness, metalness,
-    bumpMap: map, bumpScale: strength*.075 });
+    map, bumpMap: map, bumpScale: strength*.24 });
   const base = new T.MeshStandardMaterial({ roughness: .92 });
   const make = (geometry, material, count) => {
     const mesh = new T.InstancedMesh(geometry, material, count);
@@ -79,10 +84,12 @@ function bracelet(model, opt) {
   };
   const loops = [-1,1].map(sign => make(winding(sign, radius, detail), yarn, stitches.length*2));
   const core = make(new T.CylinderGeometry(.047,.047,1,6), base, stitches.length);
-  const backing = make(new T.BoxGeometry(.98,.98,.065), base, stitches.length);
+  // A recessed, flattened bed of yarn joins the diagonally adjacent cells.
+  const seat = new T.BoxGeometry(.998,.998,.125);
+  const backing = make(seat, base, stitches.length);
   const color = new T.Color();
   const matrix = new T.Matrix4();
-  const axis = new T.Vector3(1,0,0);
+  const axis = new T.Vector3(1,0,0), front = new T.Vector3(0,0,1);
   const q = new T.Quaternion(), turn = new T.Quaternion();
   const scale = new T.Vector3(), center = new T.Vector3(), pos = new T.Vector3();
   const factor = normal ? Math.SQRT2 : 1;
@@ -112,7 +119,7 @@ function bracelet(model, opt) {
     if (circular) center.set(k.x, ry*sin(t), rz*cos(t));
     else center.set(k.x, (rows-1)/2-k.row, 0);
     q.setFromAxisAngle(axis, circular ? -Math.atan2(rz*sin(t),ry*cos(t)) : 0);
-    q.multiply(turn.setFromAxisAngle(new T.Vector3(0,0,1),k.angle));
+    q.multiply(turn.setFromAxisAngle(front,k.angle));
     scale.set(factor, factor, .89*factor);
     place(loops[(1+k.first)/2], .25, k.color, 1);
     place(loops[(1+k.second)/2], -.25, k.color, 1);
@@ -137,8 +144,48 @@ function bracelet(model, opt) {
     }
     geom.setAttribute('color',new T.Float32BufferAttribute(tones,3));
     geom.computeVertexNormals();
-    const skin = new T.MeshStandardMaterial({color: opt.skin, vertexColors:true, roughness:.88});
+    // CylinderGeometry duplicates its UV seam. Share the lighting normal
+    // across both sides of the seam after shaping the underlying forearm.
+    const normals = geom.attributes.normal;
+    const a = new T.Vector3(), b = new T.Vector3();
+    for (let i=0; i<=72; i++) {
+      const first=i*73, last=first+72;
+      a.fromBufferAttribute(normals,first).add(b.fromBufferAttribute(normals,last)).normalize();
+      normals.setXYZ(first,a.x,a.y,a.z);
+      normals.setXYZ(last,a.x,a.y,a.z);
+    }
+    const pores = surface(512,512).getContext('2d');
+    const pixels = pores.createImageData(512,512);
+    for(let i=0;i<512*512;i++) {
+      const n=sin(i*971.17)*671.193;
+      const value=237+18*(n-Math.floor(n));
+      pixels.data.set([value,value,value,255],i*4);
+    }
+    pores.putImageData(pixels,0,0);
+    const texture=new T.CanvasTexture(pores.canvas);
+    texture.wrapS=texture.wrapT=T.RepeatWrapping;
+    texture.repeat.set(3,4);
+    const skin = new T.MeshStandardMaterial({color: opt.skin, vertexColors:true, roughness:.88,
+      map:texture,bumpMap:texture,bumpScale:.15});
     group.add(new T.Mesh(geom,skin));
+  }
+  if (circular) {
+    // Binding turns over the join, on the underside of the wrist.
+    const edge = width/2 - (normal ? .08 : 0);
+    const tie = new T.MeshStandardMaterial({color:stitches[0]?.color ?? '#d1b186', roughness, metalness,
+      map, bumpMap:map, bumpScale:.08});
+    for (let i=-2; i<=2; i++) {
+      const y=i*.265, z=-rz;
+      const points=[];
+      for (const side of [1,-1]) {
+        for (let j=0;j<=10;j++) {
+          const a=Math.PI*(j/10-.5);
+          points.push(new T.Vector3(side*(edge+.35*cos(a)),y,z-.045+side*.675*sin(a)));
+        }
+      }
+      const curve = new T.CatmullRomCurve3(points,true,'catmullrom',.035);
+      group.add(new T.Mesh(new T.TubeGeometry(curve,Math.max(80,width*6),.124,8,true),tie));
+    }
   }
   if (!circular) {
     // Taper the free ends into ties, preserving strand order at each edge.
@@ -218,7 +265,7 @@ export function createViewer(canvas) {
   light(0xd7eaff,1.12,5,2,3);
   light(0xffecd7,2,-3,1,-4);
   const ctx=canvas.getContext('2d');
-  let object, options, bg, frame=0, auto=false, start=0, drag, recording, dead=false;
+  let object, currentModel, options, bg, frame=0, auto=false, start=0, drag, recording, dead=false;
   let zoom=1, dx=0, dy=0, yaw=0, pitch=0, roll=0;
   function draw() {
     if(!object || dead) return;
@@ -259,13 +306,13 @@ export function createViewer(canvas) {
   }
   const observer=new ResizeObserver(()=>{if(!recording) resize()});
   observer.observe(canvas);
-  function reset() {
+  function reset(redraw=true) {
     const flat=options.form==='Düz', arm=options.form==='Bilekte';
     zoom=1; dx=dy=0;
     pitch=flat?.06:-.16;
     yaw=flat?-.09:arm?-.18:-.72;
     roll=flat?0:arm?-.28:.44;
-    draw();
+    if(redraw) draw();
   }
   function tick(now) {
     if(dead || !auto) return;
@@ -341,12 +388,14 @@ export function createViewer(canvas) {
   return {
     update(model,opt) {
       if(dead || recording) return;
+      if(currentModel===model && options===opt) return;
       const changed=opt.form!==options?.form;
+      currentModel=model;
       if(object) {scene.remove(object.group);release(object.group)}
       options=opt;
       object=bracelet(model,opt);
       scene.add(object.group);
-      if(changed) reset();
+      if(changed) reset(false);
       resize();
     },
     reset, spin, zoom:magnify, video,

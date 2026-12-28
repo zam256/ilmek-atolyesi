@@ -1,4 +1,8 @@
 import { getSwatchLetter } from '../data/palettes';
+import {
+  buildPatternAwareNeutralRow,
+  buildPatternAwareNormalBridge,
+} from './normalBridge';
 import type {
   ColorSwatch,
   NormalComputation,
@@ -382,15 +386,12 @@ export function getRepeatCycleCount(
   return null;
 }
 
-function makeNeutralNormalRow(stringCount: number, rowIndex: number): NormalKnotType[] {
-  const isEven = rowIndex % 2 === 0;
-  const knotCount = getNormalRowKnotCount(stringCount, rowIndex);
-  const row: NormalKnotType[] = [];
-  for (let idx = 0; idx < knotCount; idx += 1) {
-    const leftCol = isEven ? idx * 2 : idx * 2 + 1;
-    row.push(leftCol + 0.5 < stringCount / 2 ? 'FBK' : 'BFK');
-  }
-  return row;
+function makeNeutralNormalRow(
+  stringCount: number,
+  rowIndex: number,
+  referenceRow?: readonly NormalKnotType[],
+): NormalKnotType[] {
+  return buildPatternAwareNeutralRow(stringCount, rowIndex, referenceRow);
 }
 
 function invertMirrorKnot(knotType: NormalKnotType): NormalKnotType {
@@ -513,55 +514,7 @@ export function buildNormalLoopClosure(
 
   if (strategy === 'bridge') {
     const comp = computeNormalPattern(normal, palette);
-    const current = comp.finalStrings.slice();
-    const target = comp.initialStrings.slice();
-
-    // Order-preserving FIFO target slot mapping avoids unnecessary swaps of identical colors
-    const targetQueues = new Map<string, number[]>();
-    for (let i = 0; i < target.length; i += 1) {
-      const color = target[i];
-      const q = targetQueues.get(color);
-      if (q) {
-        q.push(i);
-      } else {
-        targetQueues.set(color, [i]);
-      }
-    }
-    const dest = current.map((color, fallbackIdx) => {
-      const q = targetQueues.get(color);
-      if (q && q.length > 0) return q.shift()!;
-      return fallbackIdx;
-    });
-
-    const isMatched = () => current.every((c, i) => c === target[i]);
-    const extraKnots: NormalKnotType[][] = [];
-    let nextRow = normal.rows;
-    const maxExtra = N + 4;
-
-    while ((!isMatched() || nextRow % 2 !== 0) && extraKnots.length < maxExtra) {
-      const isEven = nextRow % 2 === 0;
-      const knotCount = getNormalRowKnotCount(N, nextRow);
-      const rowKnots: NormalKnotType[] = [];
-
-      for (let idx = 0; idx < knotCount; idx += 1) {
-        const leftCol = isEven ? idx * 2 : idx * 2 + 1;
-        const rightCol = leftCol + 1;
-        if (dest[leftCol] > dest[rightCol]) {
-          rowKnots.push(leftCol + 0.5 < N / 2 ? 'FK' : 'BK');
-          const tmpDest = dest[leftCol];
-          dest[leftCol] = dest[rightCol];
-          dest[rightCol] = tmpDest;
-          const tmpColor = current[leftCol];
-          current[leftCol] = current[rightCol];
-          current[rightCol] = tmpColor;
-        } else {
-          rowKnots.push(leftCol + 0.5 < N / 2 ? 'FBK' : 'BFK');
-        }
-      }
-
-      extraKnots.push(rowKnots);
-      nextRow += 1;
-    }
+    const extraKnots = buildPatternAwareNormalBridge(normal, comp);
 
     const nextNormal: NormalPatternData = {
       stringCount: normal.stringCount,
@@ -590,14 +543,18 @@ export function buildNormalLoopClosure(
       outKnots.push((normal.knots[r] ?? []).map(invertMirrorKnot));
     }
     if (outKnots.length % 2 !== 0) {
-      outKnots.push(makeNeutralNormalRow(N, outKnots.length));
+      outKnots.push(
+        makeNeutralNormalRow(N, outKnots.length, outKnots[outKnots.length - 1]),
+      );
     }
   } else {
-    outKnots.push(makeNeutralNormalRow(N, outKnots.length));
+    outKnots.push(makeNeutralNormalRow(N, outKnots.length, normal.knots[R - 1]));
     for (let r = R - 1; r >= 0; r -= 1) {
       outKnots.push((normal.knots[r] ?? []).map(invertMirrorKnot));
     }
-    outKnots.push(makeNeutralNormalRow(N, outKnots.length));
+    outKnots.push(
+      makeNeutralNormalRow(N, outKnots.length, outKnots[outKnots.length - 1]),
+    );
   }
 
   const nextNormal: NormalPatternData = {

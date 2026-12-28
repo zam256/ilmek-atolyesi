@@ -1,17 +1,17 @@
 # Graph Report - bileklik-sablon  (2026-12-28)
 
 ## Corpus Check
-- 43 files · ~74,006 words
+- 44 files · ~78,121 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 1, .desktop 1)
 
 ## Summary
-- 665 nodes · 1547 edges · 27 communities (24 shown, 3 thin omitted)
-- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 3 edges (avg confidence: 0.85)
+- 698 nodes · 1636 edges · 27 communities (24 shown, 3 thin omitted)
+- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 4 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9d423b0c`
+- Built from commit: `6beefb1c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -23,13 +23,13 @@
 - with
 - normalSolver.ts
 - contracts.ts
+- normalBridge.ts
 - build
 - bracelet.ts
 - compilerOptions
 - main.mjs
 - compilerOptions
 - steps
-- dependencies
 - devDependencies
 - scripts
 - package.json
@@ -53,19 +53,19 @@
 7. `renderNormalDiagram()` - 24 edges
 8. `renderAnimationFrame()` - 22 edges
 9. `compilerOptions` - 20 edges
-10. `getNormalRowKnotCount()` - 19 edges
+10. `NormalKnotType` - 18 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `RightInspector()` --calls--> `analyzeNormalLoop()`  [EXTRACTED]
-  src/components/studio/RightInspector.tsx → src/core/normalEngine.ts
-- `RightInspector()` --calls--> `computeNormalPattern()`  [EXTRACTED]
-  src/components/studio/RightInspector.tsx → src/core/normalEngine.ts
-- `RightInspector()` --calls--> `getProjectRepeatCount()`  [EXTRACTED]
-  src/components/studio/RightInspector.tsx → src/store/useProjectStore.ts
-- `RightInspector()` --calls--> `useProjectStore`  [EXTRACTED]
-  src/components/studio/RightInspector.tsx → src/store/useProjectStore.ts
-- `StudioTab()` --calls--> `RightInspector()`  [EXTRACTED]
-  src/components/studio/StudioTab.tsx → src/components/studio/RightInspector.tsx
+- `PatternProfile` --references--> `NormalKnotType`  [EXTRACTED]
+  src/core/normalBridge.ts → src/types/bracelet.ts
+- `RawCandidate` --references--> `NormalKnotType`  [EXTRACTED]
+  src/core/normalBridge.ts → src/types/bracelet.ts
+- `EvaluatedCandidate` --references--> `NormalKnotType`  [EXTRACTED]
+  src/core/normalBridge.ts → src/types/bracelet.ts
+- `makeNeutralNormalRow()` --calls--> `buildPatternAwareNeutralRow()`  [EXTRACTED]
+  src/core/normalEngine.ts → src/core/normalBridge.ts
+- `buildNormalLoopClosure()` --calls--> `buildPatternAwareNormalBridge()`  [EXTRACTED]
+  src/core/normalEngine.ts → src/core/normalBridge.ts
 
 ## Import Cycles
 - None detected.
@@ -73,16 +73,16 @@
 ## Communities (27 total, 3 thin omitted)
 
 ### Community 0 - "canvasRenderer.ts"
-Cohesion: 0.07
-Nodes (65): clamp(), formatKnotTypeLabel(), getAlphaSidePadding(), getIdleHoverCaption(), PatternPreviewTab(), REPEAT_OPTIONS, ROLE_META, triggerBlobDownload() (+57 more)
+Cohesion: 0.10
+Nodes (44): clamp(), formatKnotTypeLabel(), getAlphaSidePadding(), getIdleHoverCaption(), PatternPreviewTab(), REPEAT_OPTIONS, ROLE_META, triggerBlobDownload() (+36 more)
 
 ### Community 1 - "useProjectStore.ts"
 Cohesion: 0.06
-Nodes (66): generateAlphaSymmetryGrid(), captureCustomTemplateFromProject(), generateSymmetryKnots(), extractNormalTargetGrid(), clonePaletteSwatches(), getPaletteById(), CHEVRON_KNOTS, cloneProject() (+58 more)
+Nodes (67): generateAlphaSymmetryGrid(), captureCustomTemplateFromProject(), generateSymmetryKnots(), extractNormalTargetGrid(), solveNormalKnotsForStrings(), clonePaletteSwatches(), getPaletteById(), CHEVRON_KNOTS (+59 more)
 
 ### Community 2 - "App.tsx"
-Cohesion: 0.07
-Nodes (38): zustand@^5.0.5, lucide-react, react, zustand, App(), isEditableTarget(), TAB_KEYS, WorkspaceOverlayDrawer() (+30 more)
+Cohesion: 0.06
+Nodes (47): dependencies, @fontsource/ibm-plex-sans@^6.0.1, @fontsource/jetbrains-mono@^6.0.1, @fontsource/space-grotesk@^6.0.1, lucide-react@^0.511.0, react@^19.1.0, react-dom@^19.1.0, zustand@^5.0.5 (+39 more)
 
 ### Community 3 - "animationExporter.ts"
 Cohesion: 0.08
@@ -93,20 +93,24 @@ Cohesion: 0.06
 Nodes (37): runs-on, steps, strategy, CSC_IDENTITY_AUTO_DISCOVERY, artifact, cmd, os, jobs (+29 more)
 
 ### Community 5 - "normalSolver.ts"
-Cohesion: 0.10
-Nodes (41): DrawRealisticNormalKnotOptions, getNormalRowKnotCount(), autoSolveNormalFromPixels(), buildCandidateStrings(), pushUnique(), buildColumnFirstAppearanceSeed(), buildFirstAppearanceMirroredSeed(), buildFrequencyAllocation() (+33 more)
+Cohesion: 0.11
+Nodes (38): getNormalRowKnotCount(), getRepeatCycleCount(), autoSolveNormalFromPixels(), buildCandidateStrings(), pushUnique(), buildColumnFirstAppearanceSeed(), buildFirstAppearanceMirroredSeed(), buildFrequencyAllocation() (+30 more)
 
 ### Community 6 - "contracts.ts"
 Cohesion: 0.05
-Nodes (43): RenderNormalDiagramAnimatedOptions, AlphaEngineContract, AlphaLayoutOptions, CalculateAlphaYarnFn, CalculateNormalYarnFn, CanvasRendererContract, ComputeAlphaPatternFn, ComputeNormalPatternFn (+35 more)
+Nodes (45): RenderNormalDiagramAnimatedOptions, RenderRealisticBraceletAnimatedOptions, AlphaEngineContract, AlphaLayoutOptions, CalculateAlphaYarnFn, CalculateNormalYarnFn, CanvasRendererContract, ComputeAlphaPatternFn (+37 more)
+
+### Community 7 - "normalBridge.ts"
+Cohesion: 0.13
+Nodes (33): DrawRealisticNormalKnotOptions, ALL_KNOTS, applyKnotRow(), applySwapMask(), buildPatternAwareNeutralRow(), buildPatternAwareNormalBridge(), addSchedule(), buildPatternProfile() (+25 more)
 
 ### Community 8 - "build"
 Cohesion: 0.08
 Nodes (25): build, appId, artifactName, directories, files, linux, nsis, productName (+17 more)
 
 ### Community 9 - "bracelet.ts"
-Cohesion: 0.07
-Nodes (49): BUILTIN_ALPHA_TEMPLATES, BUILTIN_NORMAL_TEMPLATES, contrastText(), RightInspector(), TemplateMiniPreview(), applyCustomTemplateToProject(), clampInt(), computeNormalTemplatePreviewRows() (+41 more)
+Cohesion: 0.08
+Nodes (45): BUILTIN_ALPHA_TEMPLATES, BUILTIN_NORMAL_TEMPLATES, contrastText(), RightInspector(), TemplateMiniPreview(), applyCustomTemplateToProject(), clampInt(), computeNormalTemplatePreviewRows() (+37 more)
 
 ### Community 11 - "compilerOptions"
 Cohesion: 0.09
@@ -124,10 +128,6 @@ Nodes (17): compilerOptions, allowImportingTsExtensions, isolatedModules, lib, m
 Cohesion: 0.12
 Nodes (16): runs-on, steps, jobs, check, name, on, pull_request, push (+8 more)
 
-### Community 15 - "dependencies"
-Cohesion: 0.16
-Nodes (13): dependencies, dexie@^4.0.11, @fontsource/ibm-plex-sans@^6.0.1, @fontsource/jetbrains-mono@^6.0.1, @fontsource/space-grotesk@^6.0.1, lucide-react@^0.511.0, react@^19.1.0, react-dom@^19.1.0 (+5 more)
-
 ### Community 16 - "devDependencies"
 Cohesion: 0.15
 Nodes (13): devDependencies, electron-builder@^26.18.0, tailwindcss@^4.1.7, @types/node@^22.15.21, @types/react@^19.1.5, @types/react-dom@^19.1.5, typescript@^5.8.3, electron-builder (+5 more)
@@ -137,12 +137,12 @@ Cohesion: 0.17
 Nodes (12): scripts, build, build:dir, build:electron, build:linux, build:win, dev, dev:electron (+4 more)
 
 ### Community 18 - "package.json"
-Cohesion: 0.15
-Nodes (12): modern-gif@^2.0.3, zundo@^2.3.0, description, desktopName, homepage, main, name, private (+4 more)
+Cohesion: 0.13
+Nodes (14): dexie@^4.0.11, modern-gif@^2.0.3, zundo@^2.3.0, description, desktopName, homepage, main, name (+6 more)
 
 ### Community 19 - "StudioCanvas.tsx"
-Cohesion: 0.08
-Nodes (49): alphaHoverEquals(), CameraState, clamp(), drawStudioSeamBanner(), easeOutCubic(), evalPaintPulse(), evalPaintSpringScale(), findOriginAtEndCol() (+41 more)
+Cohesion: 0.06
+Nodes (73): alphaHoverEquals(), CameraState, clamp(), drawStudioSeamBanner(), easeOutCubic(), evalPaintPulse(), evalPaintSpringScale(), findOriginAtEndCol() (+65 more)
 
 ### Community 21 - "@tailwindcss/vite"
 Cohesion: 0.29
@@ -174,17 +174,17 @@ Nodes (3): repository, type, url
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `App.tsx` to `canvasRenderer.ts`, `animationExporter.ts`, `bracelet.ts`, `dependencies`, `package.json`, `StudioCanvas.tsx`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **Why does `react` connect `App.tsx` to `canvasRenderer.ts`, `animationExporter.ts`, `bracelet.ts`, `package.json`, `StudioCanvas.tsx`?**
+  _High betweenness centrality (0.071) - this node is a cross-community bridge._
 - **Should `canvasRenderer.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.0730593607305936 - nodes in this community are weakly interconnected._
-- **Why does `lucide-react` connect `App.tsx` to `canvasRenderer.ts`, `animationExporter.ts`, `bracelet.ts`, `dependencies`, `package.json`, `StudioCanvas.tsx`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+  _Cohesion score 0.1036077705827937 - nodes in this community are weakly interconnected._
+- **Why does `lucide-react` connect `App.tsx` to `canvasRenderer.ts`, `animationExporter.ts`, `bracelet.ts`, `package.json`, `StudioCanvas.tsx`?**
+  _High betweenness centrality (0.067) - this node is a cross-community bridge._
 - **Should `useProjectStore.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.0579476861167002 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05712050078247261 - nodes in this community are weakly interconnected._
 - **Why does `build` connect `build` to `package.json`?**
-  _High betweenness centrality (0.059) - this node is a cross-community bridge._
+  _High betweenness centrality (0.056) - this node is a cross-community bridge._
 - **Should `App.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.07227891156462585 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05875706214689266 - nodes in this community are weakly interconnected._
 - **Should `animationExporter.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.08244680851063829 - nodes in this community are weakly interconnected._

@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "src/core/normalEngine.ts": {
-    "mtime": 1798470432.1794074,
-    "seen": 1798470463.4482515,
-    "ast_hash": "2b85eb1f3462bfcf0a415f2b9259f033",
+    "mtime": 1798473276.3734252,
+    "seen": 1798473329.1280296,
+    "ast_hash": "2efe2acb141ab5edbbf10489e039fce1",
     "semantic_hash": ""
   },
   "src/core/normalSolver.ts": {
@@ -273,6 +273,12 @@
     "mtime": 1798471749.0077815,
     "seen": 1798471957.9537656,
     "ast_hash": "9ecc5888c915fdc1380c47689105d1e3",
+    "semantic_hash": ""
+  },
+  "src/core/normalBridge.ts": {
+    "mtime": 1798473276.2564278,
+    "seen": 1798473329.128028,
+    "ast_hash": "140240beffd22bd24cd4b7cc370e41f2",
     "semantic_hash": ""
   },
   "package-lock.json": {

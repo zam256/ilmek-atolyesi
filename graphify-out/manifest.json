@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "src/components/studio/RightInspector.tsx": {
-    "mtime": 1798470432.6263962,
-    "seen": 1798470463.4482396,
-    "ast_hash": "18558fa7e21e48788c48d069e670f0bf",
+    "mtime": 1798471874.1037142,
+    "seen": 1798471957.9537575,
+    "ast_hash": "1d926ae574c450ad247aef34615e5933",
     "semantic_hash": ""
   },
   "src/components/studio/StudioCanvas.tsx": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "src/core/alphaEngine.ts": {
-    "mtime": 1798436748.638378,
-    "seen": 1798469020.2349217,
-    "ast_hash": "f1858dd1e77bfc5b44a3e272c77c7a70",
+    "mtime": 1798471790.3657672,
+    "seen": 1798471957.953762,
+    "ast_hash": "c1690b5bfc4d8eb3ff0bbf96b2bb9746",
     "semantic_hash": ""
   },
   "src/core/canvasRenderer.ts": {
@@ -186,21 +186,21 @@
     "semantic_hash": ""
   },
   "src/store/db.ts": {
-    "mtime": 1798469607.7986186,
-    "seen": 1798469874.5140896,
-    "ast_hash": "28ce3c65daa92dd00347ace200c7c4ef",
+    "mtime": 1798471790.4867644,
+    "seen": 1798471957.9537766,
+    "ast_hash": "5591f041de76675a1d483a5df8d75eee",
     "semantic_hash": ""
   },
   "src/store/useProjectStore.ts": {
-    "mtime": 1798470432.2984045,
-    "seen": 1798470463.448261,
-    "ast_hash": "06f39dc893f586ec61638f53deda73b7",
+    "mtime": 1798471790.6047614,
+    "seen": 1798471957.9537776,
+    "ast_hash": "3d324507c818b8a6c4dbf4efb2e86641",
     "semantic_hash": ""
   },
   "src/types/bracelet.ts": {
-    "mtime": 1798470432.0594106,
-    "seen": 1798470463.4482625,
-    "ast_hash": "06e3765e380d3e8e90d6c367e16e7f24",
+    "mtime": 1798471748.8857846,
+    "seen": 1798471957.9537785,
+    "ast_hash": "517c523cbcf9cf893b7ff7213fab7798",
     "semantic_hash": ""
   },
   "src/types/desktop.d.ts": {
@@ -267,6 +267,12 @@
     "mtime": 1798464701.1956441,
     "seen": 1798469020.2349513,
     "ast_hash": "5dbbe85088ee2be62c2c2b4cc360bfe5",
+    "semantic_hash": ""
+  },
+  "src/core/customTemplates.ts": {
+    "mtime": 1798471749.0077815,
+    "seen": 1798471957.9537656,
+    "ast_hash": "9ecc5888c915fdc1380c47689105d1e3",
     "semantic_hash": ""
   },
   "package-lock.json": {

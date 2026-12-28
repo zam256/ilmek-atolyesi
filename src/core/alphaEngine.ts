@@ -3,6 +3,7 @@ import type {
   AlphaComputation,
   AlphaKnotCell,
   AlphaPatternData,
+  AlphaSymmetryMode,
   AlphaWeftThread,
   AlphaWeftWaypoint,
   ColorSwatch,
@@ -345,4 +346,59 @@ export function computeAlphaPattern(
     yarn: calculateAlphaYarn(alpha, palette),
     usedColorIds,
   };
+}
+
+/**
+ * Generates clean symmetric Alpha pixel grids scaled to the active dimensions.
+ */
+export function generateAlphaSymmetryGrid(
+  cols: number,
+  rows: number,
+  mode: AlphaSymmetryMode,
+  baseColorId: string,
+  primaryColorId: string,
+  secondaryColorId?: string,
+): string[][] {
+  const safeCols = Math.max(4, Math.round(cols));
+  const safeRows = Math.max(4, Math.round(rows));
+  const secondary = secondaryColorId ?? primaryColorId;
+  const centerX = (safeCols - 1) / 2;
+  const centerY = (safeRows - 1) / 2;
+
+  return Array.from({ length: safeRows }, (_, r) =>
+    Array.from({ length: safeCols }, (_, c) => {
+      if (mode === 'checker') {
+        const block = Math.floor(r / 2) + Math.floor(c / 2);
+        return block % 2 === 0 ? primaryColorId : baseColorId;
+      }
+
+      if (mode === 'chevron') {
+        const dist = Math.floor(Math.abs(c - centerX));
+        const band = (r + dist) % 6;
+        if (band === 0 || band === 1) return primaryColorId;
+        if (band === 3 && secondary !== primaryColorId) return secondary;
+        return baseColorId;
+      }
+
+      if (mode === 'diamond') {
+        const halfW = Math.max(2, Math.floor(safeCols / 2));
+        const period = halfW * 2;
+        const dx = Math.abs(c - centerX);
+        const dy = Math.abs(((r + halfW) % period) - halfW);
+        const manhattan = Math.round(dx + dy);
+        if (manhattan === halfW - 1 || manhattan === halfW - 2) return primaryColorId;
+        if (manhattan <= Math.max(0, halfW - 4) && secondary !== primaryColorId) return secondary;
+        return baseColorId;
+      }
+
+      // Heart motif normalized to fit neatly inside the canvas
+      const nx = (c - centerX) / Math.max(1.5, safeCols * 0.34);
+      const ny = (centerY - r) / Math.max(1.5, safeRows * 0.3);
+      const eq = Math.pow(nx * nx + ny * ny - 1, 3) - nx * nx * Math.pow(ny, 3);
+      if (eq <= 0) {
+        return secondary !== primaryColorId && Math.abs(eq) < 0.25 ? secondary : primaryColorId;
+      }
+      return baseColorId;
+    }),
+  );
 }

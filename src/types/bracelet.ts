@@ -26,6 +26,36 @@ export type NormalSymmetryMode =
   | 'basket'
   | 'heart';
 
+export type AlphaSymmetryMode = 'diamond' | 'chevron' | 'checker' | 'heart';
+
+export interface CustomNormalTemplateData {
+  stringCount: number;
+  rows: number;
+  knots: NormalKnotType[][];
+  stringSlots: number[];
+}
+
+export interface CustomAlphaTemplateData {
+  cols: number;
+  rows: number;
+  gridSlots: number[][];
+}
+
+export interface CustomSymmetryTemplate {
+  id: string;
+  name: string;
+  patternType: PatternType;
+  createdAt: number;
+  previewColors: string[];
+  normal?: CustomNormalTemplateData;
+  alpha?: CustomAlphaTemplateData;
+}
+
+export interface ApplyCustomTemplateOptions {
+  includeColors?: boolean;
+  resizeToTemplate?: boolean;
+}
+
 export type AlphaDiagramStyle = 'knots' | 'pixels';
 
 export interface AlphaWeftWaypoint {

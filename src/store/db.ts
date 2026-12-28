@@ -1,14 +1,24 @@
 import Dexie, { type Table } from 'dexie';
-import type { BraceletProject, ColorSwatch, NormalKnotType } from '../types/bracelet';
+import type {
+  BraceletProject,
+  ColorSwatch,
+  CustomSymmetryTemplate,
+  NormalKnotType,
+} from '../types/bracelet';
 import { cloneProject, createStarterPresets } from '../data/presets';
 
 export class BileklikStudioDatabase extends Dexie {
   projects!: Table<BraceletProject, string>;
+  customTemplates!: Table<CustomSymmetryTemplate, string>;
 
   constructor() {
     super('BileklikStudioDB');
     this.version(1).stores({
       projects: 'id, updatedAt, patternType, title',
+    });
+    this.version(2).stores({
+      projects: 'id, updatedAt, patternType, title',
+      customTemplates: 'id, patternType, createdAt, name',
     });
   }
 }
@@ -229,4 +239,46 @@ export async function importProjectJson(jsonText: string): Promise<BraceletProje
 
   await db.projects.put(project);
   return project;
+}
+
+export function createTemplateId(): string {
+  return createId('tpl');
+}
+
+export async function listCustomTemplates(): Promise<CustomSymmetryTemplate[]> {
+  return db.customTemplates.orderBy('createdAt').reverse().toArray();
+}
+
+export async function saveCustomTemplate(
+  template: CustomSymmetryTemplate,
+): Promise<CustomSymmetryTemplate> {
+  const copy: CustomSymmetryTemplate = {
+    ...template,
+    previewColors: [...template.previewColors],
+    normal: template.normal
+      ? {
+          ...template.normal,
+          stringSlots: [...template.normal.stringSlots],
+          knots: template.normal.knots.map((row) => [...row]),
+        }
+      : undefined,
+    alpha: template.alpha
+      ? {
+          ...template.alpha,
+          gridSlots: template.alpha.gridSlots.map((row) => [...row]),
+        }
+      : undefined,
+  };
+  await db.customTemplates.put(copy);
+  return copy;
+}
+
+export async function renameCustomTemplate(id: string, name: string): Promise<void> {
+  const clean = name.trim().slice(0, 48);
+  if (!clean) return;
+  await db.customTemplates.update(id, { name: clean });
+}
+
+export async function deleteCustomTemplate(id: string): Promise<void> {
+  await db.customTemplates.delete(id);
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -23,6 +24,215 @@ import {
   buildNormalLoopClosure,
   computeNormalPattern,
 } from '../../core/normalEngine';
+import { computeNormalTemplatePreviewRows } from '../../core/customTemplates';
+import type {
+  AlphaSymmetryMode,
+  CustomSymmetryTemplate,
+  NormalSymmetryMode,
+} from '../../types/bracelet';
+
+const BUILTIN_NORMAL_TEMPLATES: Array<{
+  mode: NormalSymmetryMode;
+  label: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    mode: 'chevron',
+    label: 'Chevron',
+    icon: (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+        <path d="M2.5 5.5L8 11L13.5 5.5" stroke="var(--petrol-ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  {
+    mode: 'reverse-chevron',
+    label: 'Ters V',
+    icon: (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+        <path d="M2.5 10.5L8 5L13.5 10.5" stroke="var(--amber)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  {
+    mode: 'diamond',
+    label: 'Baklava',
+    icon: <Diamond className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--amber)' }} />,
+  },
+  {
+    mode: 'hourglass',
+    label: 'Kum Saati',
+    icon: (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+        <path d="M3.5 3L12.5 13M12.5 3L3.5 13" stroke="var(--petrol-ink)" strokeWidth="1.9" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    mode: 'candy-stripe',
+    label: 'Çapraz Şerit',
+    icon: (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+        <path d="M2.5 5L6.5 11M6.5 5L10.5 11M10.5 5L14.5 11" stroke="var(--amber)" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    mode: 'wave',
+    label: 'Dalga',
+    icon: (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+        <path d="M5 2.5L11 6L5 9.5L11 13.5" stroke="var(--petrol-ink)" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  {
+    mode: 'basket',
+    label: 'Sepet Örgü',
+    icon: (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+        <path d="M3 5.5H13M3 10.5H13M5.5 3V13M10.5 3V13" stroke="var(--amber)" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    mode: 'heart',
+    label: 'Kalp Kemer',
+    icon: (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+        <path d="M8 13C8 13 2.5 9.6 2.5 5.8C2.5 4.1 3.8 3 5.3 3C6.4 3 7.4 3.6 8 4.6C8.6 3.6 9.6 3 10.7 3C12.2 3 13.5 4.1 13.5 5.8C13.5 9.6 8 13 8 13Z" stroke="var(--petrol-ink)" strokeWidth="1.7" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+];
+
+const BUILTIN_ALPHA_TEMPLATES: Array<{
+  mode: AlphaSymmetryMode;
+  label: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    mode: 'diamond',
+    label: 'Baklava',
+    icon: <Diamond className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--amber)' }} />,
+  },
+  {
+    mode: 'chevron',
+    label: 'Chevron',
+    icon: (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+        <path d="M2.5 5.5L8 11L13.5 5.5" stroke="var(--petrol-ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  {
+    mode: 'checker',
+    label: 'Dama',
+    icon: (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+        <rect x="2.5" y="2.5" width="5" height="5" rx="1" fill="var(--amber)" />
+        <rect x="8.5" y="8.5" width="5" height="5" rx="1" fill="var(--amber)" />
+        <rect x="8.5" y="2.5" width="5" height="5" rx="1" fill="var(--petrol-ink)" opacity="0.4" />
+        <rect x="2.5" y="8.5" width="5" height="5" rx="1" fill="var(--petrol-ink)" opacity="0.4" />
+      </svg>
+    ),
+  },
+  {
+    mode: 'heart',
+    label: 'Kalp',
+    icon: (
+      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
+        <path d="M8 13C8 13 2.5 9.6 2.5 5.8C2.5 4.1 3.8 3 5.3 3C6.4 3 7.4 3.6 8 4.6C8.6 3.6 9.6 3 10.7 3C12.2 3 13.5 4.1 13.5 5.8C13.5 9.6 8 13 8 13Z" stroke="var(--petrol-ink)" strokeWidth="1.7" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+];
+
+function TemplateMiniPreview({ template }: { template: CustomSymmetryTemplate }) {
+  const colors = template.previewColors.length > 0 ? template.previewColors : ['#F2A900'];
+
+  const normalRows = useMemo(() => {
+    if (template.patternType !== 'normal') return null;
+    return computeNormalTemplatePreviewRows(template, 6);
+  }, [template]);
+
+  if (template.patternType === 'normal' && normalRows && template.normal) {
+    const sc = Math.max(2, template.normal.stringCount);
+    const maxCols = Math.min(sc, 10);
+    const w = 28;
+    const h = 28;
+    const stepX = w / Math.max(1, maxCols);
+    const stepY = h / Math.max(1, normalRows.length + 1);
+    const r = Math.min(stepX, stepY) * 0.72;
+    return (
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="h-7 w-7 shrink-0 rounded-md border"
+        style={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)' }}
+        aria-hidden="true"
+      >
+        {normalRows.map((row, rIdx) => {
+          const isEven = rIdx % 2 === 0;
+          return row.slice(0, Math.ceil(maxCols / 2)).map((hex, idx) => {
+            const col = isEven ? idx * 2 + 0.5 : idx * 2 + 1.5;
+            if (col > maxCols) return null;
+            const cx = col * stepX;
+            const cy = (rIdx + 1) * stepY;
+            return (
+              <polygon
+                key={`${rIdx}-${idx}`}
+                points={`${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`}
+                fill={hex}
+              />
+            );
+          });
+        })}
+      </svg>
+    );
+  }
+
+  if (template.patternType === 'alpha' && template.alpha) {
+    const rows = Math.min(template.alpha.rows, 8);
+    const cols = Math.min(template.alpha.cols, 8);
+    const cw = 28 / Math.max(1, cols);
+    const ch = 28 / Math.max(1, rows);
+    return (
+      <svg
+        viewBox="0 0 28 28"
+        className="h-7 w-7 shrink-0 rounded-md border"
+        style={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)' }}
+        aria-hidden="true"
+      >
+        {Array.from({ length: rows }, (_, r) =>
+          Array.from({ length: cols }, (_, c) => {
+            const sr = Math.floor((r / rows) * template.alpha!.rows);
+            const sc = Math.floor((c / cols) * template.alpha!.cols);
+            const slot = template.alpha!.gridSlots[sr]?.[sc] ?? 0;
+            const hex = colors[slot] ?? colors[0];
+            return (
+              <rect
+                key={`${r}-${c}`}
+                x={c * cw}
+                y={r * ch}
+                width={cw + 0.3}
+                height={ch + 0.3}
+                fill={hex}
+              />
+            );
+          }),
+        )}
+      </svg>
+    );
+  }
+
+  return (
+    <span
+      className="h-7 w-7 shrink-0 rounded-md border"
+      style={{ backgroundColor: colors[0], borderColor: 'var(--border)' }}
+      aria-hidden="true"
+    />
+  );
+}
 
 function contrastText(hex: string): string {
   const clean = hex.replace('#', '');
@@ -38,6 +248,8 @@ export function RightInspector() {
   const project = useProjectStore((s) => s.project);
   const activeColorId = useProjectStore((s) => s.activeColorId);
   const seamlessPreview = useProjectStore((s) => s.seamlessPreview);
+  const customTemplates = useProjectStore((s) => s.customTemplates);
+  const hiddenBuiltinTemplates = useProjectStore((s) => s.hiddenBuiltinTemplates);
 
   const setActiveColorId = useProjectStore((s) => s.setActiveColorId);
   const setRepeatCount = useProjectStore((s) => s.setRepeatCount);
@@ -45,10 +257,17 @@ export function RightInspector() {
   const resizeAlpha = useProjectStore((s) => s.resizeAlpha);
   const setAlphaBaseColor = useProjectStore((s) => s.setAlphaBaseColor);
   const padAlphaToEvenRows = useProjectStore((s) => s.padAlphaToEvenRows);
+  const applyAlphaSymmetry = useProjectStore((s) => s.applyAlphaSymmetry);
   const resizeNormal = useProjectStore((s) => s.resizeNormal);
   const applyNormalSymmetry = useProjectStore((s) => s.applyNormalSymmetry);
   const optimizeNormalLoopInPlace = useProjectStore((s) => s.optimizeNormalLoopInPlace);
   const closeNormalLoop = useProjectStore((s) => s.closeNormalLoop);
+  const saveCurrentAsCustomTemplate = useProjectStore((s) => s.saveCurrentAsCustomTemplate);
+  const applyCustomTemplate = useProjectStore((s) => s.applyCustomTemplate);
+  const renameCustomTemplateById = useProjectStore((s) => s.renameCustomTemplateById);
+  const deleteCustomTemplateById = useProjectStore((s) => s.deleteCustomTemplateById);
+  const hideBuiltinTemplate = useProjectStore((s) => s.hideBuiltinTemplate);
+  const restoreBuiltinTemplates = useProjectStore((s) => s.restoreBuiltinTemplates);
   const clearCurrentPattern = useProjectStore((s) => s.clearCurrentPattern);
   const addSwatch = useProjectStore((s) => s.addSwatch);
   const updateSwatch = useProjectStore((s) => s.updateSwatch);
@@ -61,7 +280,53 @@ export function RightInspector() {
   const [selectedPresetId, setSelectedPresetId] = useState('kehribar-petrol');
   const [loopFeedback, setLoopFeedback] = useState<string | null>(null);
 
+  const [showSaveTemplateForm, setShowSaveTemplateForm] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState('');
+  const [applyIncludeColors, setApplyIncludeColors] = useState(false);
+  const [applyResizeToTemplate, setApplyResizeToTemplate] = useState(false);
+  const [renamingTemplateId, setRenamingTemplateId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const [templateFeedback, setTemplateFeedback] = useState<string | null>(null);
+
   const repeatCount = getProjectRepeatCount(project);
+  const activeCustomTemplates = useMemo(
+    () => customTemplates.filter((t) => t.patternType === project.patternType),
+    [customTemplates, project.patternType],
+  );
+  const hiddenSet = useMemo(() => new Set(hiddenBuiltinTemplates), [hiddenBuiltinTemplates]);
+  const visibleNormalBuiltins = useMemo(
+    () => BUILTIN_NORMAL_TEMPLATES.filter((t) => !hiddenSet.has(`normal:${t.mode}`)),
+    [hiddenSet],
+  );
+  const visibleAlphaBuiltins = useMemo(
+    () => BUILTIN_ALPHA_TEMPLATES.filter((t) => !hiddenSet.has(`alpha:${t.mode}`)),
+    [hiddenSet],
+  );
+  const hiddenCountForCurrentMode =
+    project.patternType === 'normal'
+      ? BUILTIN_NORMAL_TEMPLATES.length - visibleNormalBuiltins.length
+      : BUILTIN_ALPHA_TEMPLATES.length - visibleAlphaBuiltins.length;
+
+  const handleSaveTemplateSubmit = async () => {
+    const trimmed = newTemplateName.trim();
+    if (!trimmed) return;
+    const saved = await saveCurrentAsCustomTemplate(trimmed);
+    if (saved) {
+      setShowSaveTemplateForm(false);
+      setNewTemplateName('');
+      setTemplateFeedback(`"${saved.name}" şablonlara eklendi.`);
+    }
+  };
+
+  const handleRenameSubmit = async () => {
+    if (!renamingTemplateId) return;
+    const trimmed = renameDraft.trim();
+    if (trimmed) {
+      await renameCustomTemplateById(renamingTemplateId, trimmed);
+    }
+    setRenamingTemplateId(null);
+    setRenameDraft('');
+  };
 
   const normalComp = useMemo(() => {
     if (project.patternType !== 'normal' || !project.normal) return null;
@@ -877,209 +1142,434 @@ export function RightInspector() {
           </div>
         </section>
 
-        {/* 4. Moda Özel Yardımcılar */}
+        {/* 4. Moda Özel Yardımcılar & Hazır Şablonlar */}
         <section className="space-y-2.5">
-          <h3
-            className="font-display text-[11px] font-semibold tracking-wide uppercase"
-            style={{ color: 'var(--muted)' }}
-          >
-            {project.patternType === 'alpha' ? 'Alpha Yardımcıları' : 'Hazır Simetri Şablonları'}
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3
+              className="font-display text-[11px] font-semibold tracking-wide uppercase"
+              style={{ color: 'var(--muted)' }}
+            >
+              {project.patternType === 'alpha' ? 'Hazır Motif & Simetri' : 'Hazır Simetri Şablonları'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                setShowSaveTemplateForm((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    setNewTemplateName(project.title.trim().slice(0, 32) || 'Özel Şablon');
+                    setTemplateFeedback(null);
+                  }
+                  return next;
+                });
+              }}
+              className="focus-ring flex shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[10.5px] font-semibold transition-colors hover:bg-[var(--elevated-hover)]"
+              style={{
+                backgroundColor: showSaveTemplateForm ? 'var(--amber-surface)' : 'var(--elevated)',
+                borderColor: showSaveTemplateForm ? 'var(--border-amber)' : 'var(--border)',
+                color: showSaveTemplateForm ? 'var(--amber-text)' : 'var(--text)',
+              }}
+            >
+              <Plus className="h-3 w-3" />
+              Kaydet
+            </button>
+          </div>
 
-          {project.patternType === 'alpha' && project.alpha ? (
-            <div className="space-y-2.5 rounded-xl border p-2.5" style={{ backgroundColor: 'var(--elevated)', borderColor: 'var(--border)' }}>
-              <label className="block space-y-1.5">
-                <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>
-                  Zemin İpi
+          {/* Inline save-current-as-template form */}
+          {showSaveTemplateForm && (
+            <div
+              className="space-y-2 rounded-xl border p-2.5"
+              style={{
+                backgroundColor: 'var(--elevated)',
+                borderColor: 'var(--border-amber)',
+              }}
+            >
+              <div className="flex items-center justify-between text-[10px]" style={{ color: 'var(--muted)' }}>
+                <span className="font-semibold" style={{ color: 'var(--amber-text)' }}>
+                  Çizimi Şablon Kaydet
                 </span>
-                <select
-                  value={project.alpha.baseColorId}
-                  onChange={(e) => setAlphaBaseColor(e.target.value)}
-                  className="focus-ring w-full cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs"
+                <span className="font-mono-num">
+                  {project.patternType === 'alpha' && project.alpha
+                    ? `${project.alpha.cols}×${project.alpha.rows}`
+                    : project.normal
+                      ? `${project.normal.stringCount} ip · ${project.normal.rows} sat.`
+                      : ''}
+                </span>
+              </div>
+              <input
+                type="text"
+                autoFocus
+                maxLength={48}
+                value={newTemplateName}
+                onChange={(e) => setNewTemplateName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void handleSaveTemplateSubmit();
+                  } else if (e.key === 'Escape') {
+                    setShowSaveTemplateForm(false);
+                  }
+                }}
+                placeholder="Şablon adı..."
+                className="focus-ring w-full rounded-lg border px-2.5 py-1.5 text-xs"
+                style={{
+                  backgroundColor: 'var(--panel)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-bright)',
+                }}
+              />
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={!newTemplateName.trim()}
+                  onClick={() => void handleSaveTemplateSubmit()}
+                  className="focus-ring flex-1 cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
+                  style={{
+                    backgroundColor: 'var(--amber)',
+                    color: 'var(--amber-ink)',
+                  }}
+                >
+                  Ekle
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSaveTemplateForm(false)}
+                  className="focus-ring cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-medium"
                   style={{
                     backgroundColor: 'var(--panel)',
                     borderColor: 'var(--border)',
-                    color: 'var(--text-bright)',
+                    color: 'var(--muted)',
                   }}
                 >
-                  {project.palette.map((sw, idx) => (
-                    <option
-                      key={sw.id}
-                      value={sw.id}
-                      style={{
-                        backgroundColor: 'var(--panel)',
-                        color: 'var(--text-bright)',
-                      }}
-                    >
-                      {sw.label ?? getSwatchLetter(idx)} — {sw.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          ) : project.normal ? (
-            <div className="space-y-2.5">
-              {/* Symmetry generator buttons */}
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => applyNormalSymmetry('chevron')}
-                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
-                  style={{
-                    backgroundColor: 'var(--elevated)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text-bright)',
-                  }}
-                >
-                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
-                    <path
-                      d="M2.5 5.5L8 11L13.5 5.5"
-                      stroke="var(--petrol-ink)"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="truncate">Chevron</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyNormalSymmetry('reverse-chevron')}
-                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
-                  style={{
-                    backgroundColor: 'var(--elevated)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text-bright)',
-                  }}
-                >
-                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
-                    <path
-                      d="M2.5 10.5L8 5L13.5 10.5"
-                      stroke="var(--amber)"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="truncate">Ters V</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyNormalSymmetry('diamond')}
-                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
-                  style={{
-                    backgroundColor: 'var(--elevated)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text-bright)',
-                  }}
-                >
-                  <Diamond className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--amber)' }} />
-                  <span className="truncate">Baklava</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyNormalSymmetry('hourglass')}
-                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
-                  style={{
-                    backgroundColor: 'var(--elevated)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text-bright)',
-                  }}
-                >
-                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
-                    <path
-                      d="M3.5 3L12.5 13M12.5 3L3.5 13"
-                      stroke="var(--petrol-ink)"
-                      strokeWidth="1.9"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <span className="truncate">Kum Saati</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyNormalSymmetry('candy-stripe')}
-                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
-                  style={{
-                    backgroundColor: 'var(--elevated)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text-bright)',
-                  }}
-                >
-                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
-                    <path
-                      d="M2.5 5L6.5 11M6.5 5L10.5 11M10.5 5L14.5 11"
-                      stroke="var(--amber)"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <span className="truncate">Çapraz Şerit</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyNormalSymmetry('wave')}
-                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
-                  style={{
-                    backgroundColor: 'var(--elevated)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text-bright)',
-                  }}
-                >
-                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
-                    <path
-                      d="M5 2.5L11 6L5 9.5L11 13.5"
-                      stroke="var(--petrol-ink)"
-                      strokeWidth="1.9"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="truncate">Dalga</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyNormalSymmetry('basket')}
-                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
-                  style={{
-                    backgroundColor: 'var(--elevated)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text-bright)',
-                  }}
-                >
-                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
-                    <path
-                      d="M3 5.5H13M3 10.5H13M5.5 3V13M10.5 3V13"
-                      stroke="var(--amber)"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <span className="truncate">Sepet Örgü</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyNormalSymmetry('heart')}
-                  className="focus-ring flex cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
-                  style={{
-                    backgroundColor: 'var(--elevated)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--text-bright)',
-                  }}
-                >
-                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0" fill="none" aria-hidden="true">
-                    <path
-                      d="M8 13C8 13 2.5 9.6 2.5 5.8C2.5 4.1 3.8 3 5.3 3C6.4 3 7.4 3.6 8 4.6C8.6 3.6 9.6 3 10.7 3C12.2 3 13.5 4.1 13.5 5.8C13.5 9.6 8 13 8 13Z"
-                      stroke="var(--petrol-ink)"
-                      strokeWidth="1.7"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span className="truncate">Kalp Kemer</span>
+                  Vazgeç
                 </button>
               </div>
             </div>
+          )}
+
+          {project.patternType === 'alpha' && project.alpha ? (
+            <div className="space-y-2.5">
+              <div className="space-y-2 rounded-xl border p-2.5" style={{ backgroundColor: 'var(--elevated)', borderColor: 'var(--border)' }}>
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>
+                    Zemin İpi
+                  </span>
+                  <select
+                    value={project.alpha.baseColorId}
+                    onChange={(e) => setAlphaBaseColor(e.target.value)}
+                    className="focus-ring w-full cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs"
+                    style={{
+                      backgroundColor: 'var(--panel)',
+                      borderColor: 'var(--border)',
+                      color: 'var(--text-bright)',
+                    }}
+                  >
+                    {project.palette.map((sw, idx) => (
+                      <option
+                        key={sw.id}
+                        value={sw.id}
+                        style={{
+                          backgroundColor: 'var(--panel)',
+                          color: 'var(--text-bright)',
+                        }}
+                      >
+                        {sw.label ?? getSwatchLetter(idx)} — {sw.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {visibleAlphaBuiltins.length > 0 && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {visibleAlphaBuiltins.map((tpl) => (
+                    <div key={tpl.mode} className="group relative">
+                      <button
+                        type="button"
+                        onClick={() => applyAlphaSymmetry(tpl.mode)}
+                        className="focus-ring flex w-full cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 pr-6 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
+                        style={{
+                          backgroundColor: 'var(--elevated)',
+                          borderColor: 'var(--border)',
+                          color: 'var(--text-bright)',
+                        }}
+                      >
+                        {tpl.icon}
+                        <span className="truncate">{tpl.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          hideBuiltinTemplate(`alpha:${tpl.mode}`);
+                        }}
+                        title={`${tpl.label} şablonunu kaldır`}
+                        aria-label={`${tpl.label} şablonunu kaldır`}
+                        className="focus-ring absolute top-1 right-1 flex h-4 w-4 cursor-pointer items-center justify-center rounded opacity-0 transition-opacity hover:bg-[var(--danger-surface)] group-hover:opacity-90"
+                        style={{ color: 'var(--muted)' }}
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : project.normal ? (
+            <div className="space-y-2">
+              {visibleNormalBuiltins.length > 0 && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {visibleNormalBuiltins.map((tpl) => (
+                    <div key={tpl.mode} className="group relative">
+                      <button
+                        type="button"
+                        onClick={() => applyNormalSymmetry(tpl.mode)}
+                        className="focus-ring flex w-full cursor-pointer items-center justify-start gap-1.5 rounded-lg border px-2 py-1.5 pr-6 text-[11px] font-medium transition-colors hover:bg-[var(--elevated-hover)]"
+                        style={{
+                          backgroundColor: 'var(--elevated)',
+                          borderColor: 'var(--border)',
+                          color: 'var(--text-bright)',
+                        }}
+                      >
+                        {tpl.icon}
+                        <span className="truncate">{tpl.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          hideBuiltinTemplate(`normal:${tpl.mode}`);
+                        }}
+                        title={`${tpl.label} şablonunu kaldır`}
+                        aria-label={`${tpl.label} şablonunu kaldır`}
+                        className="focus-ring absolute top-1 right-1 flex h-4 w-4 cursor-pointer items-center justify-center rounded opacity-0 transition-opacity hover:bg-[var(--danger-surface)] group-hover:opacity-90"
+                        style={{ color: 'var(--muted)' }}
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : null}
+
+          {hiddenCountForCurrentMode > 0 && (
+            <button
+              type="button"
+              onClick={() => restoreBuiltinTemplates(project.patternType)}
+              className="focus-ring flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-dashed px-2 py-1 text-[10px] font-medium transition-colors hover:bg-[var(--elevated)]"
+              style={{
+                borderColor: 'var(--border-strong)',
+                color: 'var(--muted)',
+              }}
+            >
+              <RotateCcw className="h-2.5 w-2.5" />
+              Kaldırılan Hazır Şablonları Geri Getir ({hiddenCountForCurrentMode})
+            </button>
+          )}
+
+          {/* User-saved custom templates */}
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className="font-display text-[10px] font-semibold tracking-wider uppercase"
+                style={{ color: 'var(--muted-soft)' }}
+              >
+                Kayıtlı Şablonlarım ({activeCustomTemplates.length})
+              </span>
+              {activeCustomTemplates.length > 0 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setApplyIncludeColors((prev) => !prev)}
+                    aria-pressed={applyIncludeColors}
+                    title="Uygularken şablonun kayıtlı renklerini de yükle"
+                    className="focus-ring cursor-pointer rounded border px-1.5 py-0.5 text-[9.5px] font-semibold transition-colors"
+                    style={
+                      applyIncludeColors
+                        ? {
+                            backgroundColor: 'var(--amber-surface)',
+                            borderColor: 'var(--border-amber)',
+                            color: 'var(--amber-text)',
+                          }
+                        : {
+                            backgroundColor: 'var(--panel)',
+                            borderColor: 'var(--border)',
+                            color: 'var(--muted-soft)',
+                          }
+                    }
+                  >
+                    Renkler
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setApplyResizeToTemplate((prev) => !prev)}
+                    aria-pressed={applyResizeToTemplate}
+                    title="Uygularken proje boyutunu şablon boyutuna göre değiştir"
+                    className="focus-ring cursor-pointer rounded border px-1.5 py-0.5 text-[9.5px] font-semibold transition-colors"
+                    style={
+                      applyResizeToTemplate
+                        ? {
+                            backgroundColor: 'var(--petrol-surface)',
+                            borderColor: 'var(--petrol-border)',
+                            color: 'var(--petrol-ink)',
+                          }
+                        : {
+                            backgroundColor: 'var(--panel)',
+                            borderColor: 'var(--border)',
+                            color: 'var(--muted-soft)',
+                          }
+                    }
+                  >
+                    Boyut
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {activeCustomTemplates.length === 0 ? (
+              <div
+                className="rounded-lg border border-dashed px-2.5 py-2 text-[10px]"
+                style={{
+                  borderColor: 'var(--border)',
+                  color: 'var(--muted-soft)',
+                }}
+              >
+                Çiziminizi &ldquo;+ Kaydet&rdquo; ile buraya ekleyebilirsiniz.
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {activeCustomTemplates.map((tpl) => {
+                  const isRenaming = renamingTemplateId === tpl.id;
+                  const dims =
+                    tpl.patternType === 'normal' && tpl.normal
+                      ? `${tpl.normal.stringCount} ip · ${tpl.normal.rows} sat.`
+                      : tpl.alpha
+                        ? `${tpl.alpha.cols}×${tpl.alpha.rows}`
+                        : '';
+                  return (
+                    <div
+                      key={tpl.id}
+                      className="group flex items-center gap-2 rounded-lg border p-1.5 transition-colors hover:bg-[var(--elevated-hover)]"
+                      style={{
+                        backgroundColor: 'var(--elevated)',
+                        borderColor: 'var(--border)',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          applyCustomTemplate(tpl.id, {
+                            includeColors: applyIncludeColors,
+                            resizeToTemplate: applyResizeToTemplate,
+                          });
+                          setTemplateFeedback(`"${tpl.name}" uygulandı.`);
+                        }}
+                        className="focus-ring flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+                      >
+                        <TemplateMiniPreview template={tpl} />
+                        {isRenaming ? (
+                          <input
+                            type="text"
+                            autoFocus
+                            maxLength={48}
+                            value={renameDraft}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              e.stopPropagation();
+                              if (e.key === 'Enter') {
+                                void handleRenameSubmit();
+                              } else if (e.key === 'Escape') {
+                                setRenamingTemplateId(null);
+                              }
+                            }}
+                            className="focus-ring min-w-0 flex-1 rounded border px-1.5 py-0.5 text-[11px]"
+                            style={{
+                              backgroundColor: 'var(--panel)',
+                              borderColor: 'var(--border-amber)',
+                              color: 'var(--text-bright)',
+                            }}
+                          />
+                        ) : (
+                          <div className="min-w-0 flex-1">
+                            <div
+                              className="truncate text-[11px] font-medium leading-tight"
+                              style={{ color: 'var(--text-bright)' }}
+                            >
+                              {tpl.name}
+                            </div>
+                            <div
+                              className="font-mono-num text-[9.5px] leading-tight"
+                              style={{ color: 'var(--muted-soft)' }}
+                            >
+                              {dims}
+                            </div>
+                          </div>
+                        )}
+                      </button>
+
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {isRenaming ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleRenameSubmit()}
+                            aria-label="Yeniden adlandırmayı kaydet"
+                            className="focus-ring flex h-6 w-6 cursor-pointer items-center justify-center rounded hover:bg-[var(--amber-surface)]"
+                            style={{ color: 'var(--amber-text)' }}
+                          >
+                            <Check className="h-3 w-3" />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRenamingTemplateId(tpl.id);
+                              setRenameDraft(tpl.name);
+                            }}
+                            title="Yeniden adlandır"
+                            aria-label={`${tpl.name} adını düzenle`}
+                            className="focus-ring flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-60 transition-opacity hover:bg-[var(--panel)] hover:opacity-100"
+                            style={{ color: 'var(--muted)' }}
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void deleteCustomTemplateById(tpl.id);
+                            setTemplateFeedback(`"${tpl.name}" silindi.`);
+                          }}
+                          title="Şablonu sil"
+                          aria-label={`${tpl.name} şablonunu sil`}
+                          className="focus-ring flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-60 transition-opacity hover:bg-[var(--danger-surface)] hover:opacity-100"
+                          style={{ color: 'var(--danger)' }}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {templateFeedback && (
+              <div
+                role="status"
+                className="rounded-lg border px-2 py-1 text-[10px]"
+                style={{
+                  backgroundColor: 'var(--panel)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text)',
+                }}
+              >
+                {templateFeedback}
+              </div>
+            )}
+          </div>
 
           {/* Quick clear with 2-step confirmation */}
           {!confirmClear ? (

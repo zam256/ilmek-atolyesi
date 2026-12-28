@@ -3,9 +3,12 @@ import { temporal } from 'zundo';
 import type {
   AlphaDiagramStyle,
   AlphaPatternData,
+  AlphaSymmetryMode,
   AlphaTool,
+  ApplyCustomTemplateOptions,
   BraceletProject,
   ColorSwatch,
+  CustomSymmetryTemplate,
   NormalKnotType,
   NormalLoopClosureStrategy,
   NormalPatternData,
@@ -18,6 +21,11 @@ import type {
 } from '../types/bracelet';
 import { clonePaletteSwatches, getPaletteById, getSwatchLetter } from '../data/palettes';
 import { cloneProject, createStarterPresets } from '../data/presets';
+import { generateAlphaSymmetryGrid } from '../core/alphaEngine';
+import {
+  applyCustomTemplateToProject,
+  captureCustomTemplateFromProject,
+} from '../core/customTemplates';
 import { buildNormalLoopClosure, generateSymmetryKnots } from '../core/normalEngine';
 import {
   autoSolveNormalFromPixels,
@@ -26,19 +34,51 @@ import {
   solveNormalKnotsForStrings,
 } from '../core/normalSolver';
 import {
+  createTemplateId,
+  deleteCustomTemplate as dbDeleteCustomTemplate,
   deleteProject as dbDeleteProject,
   duplicateProject as dbDuplicateProject,
   exportProjectJson,
   importProjectJson,
+  listCustomTemplates,
   listProjects,
+  renameCustomTemplate as dbRenameCustomTemplate,
+  saveCustomTemplate as dbSaveCustomTemplate,
   saveProject as dbSaveProject,
   seedIfEmpty,
 } from './db';
 
 const THEME_STORAGE_KEY = 'ilmek-atolyesi:theme';
 const SEAMLESS_PREVIEW_STORAGE_KEY = 'ilmek-seamless-preview';
+const HIDDEN_BUILTINS_STORAGE_KEY = 'ilmek-hidden-builtin-presets';
 const AUTOSAVE_DELAY_MS = 650;
 const EMPTY_MISMATCHES: NormalPixelMismatch[] = [];
+
+function readHiddenBuiltins(): string[] {
+  try {
+    if (typeof window !== 'undefined') {
+      const raw = window.localStorage.getItem(HIDDEN_BUILTINS_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((x): x is string => typeof x === 'string');
+      }
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+  return [];
+}
+
+function persistHiddenBuiltins(keys: string[]): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(HIDDEN_BUILTINS_STORAGE_KEY, JSON.stringify(keys));
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
 
 export function getProjectRepeatCount(project: BraceletProject): number {
   const raw = project.repeatCount ?? 2;
@@ -264,6 +304,8 @@ export interface ProjectStoreState {
 
   // Ephemeral / UI state (excluded from undo/redo history)
   projectsList: BraceletProject[];
+  customTemplates: CustomSymmetryTemplate[];
+  hiddenBuiltinTemplates: string[];
   isInitialized: boolean;
   isDirty: boolean;
   saveStatus: SaveStatus;
@@ -310,6 +352,15 @@ export interface ProjectStoreState {
   resizeAlpha: (cols: number, rows: number) => void;
   setAlphaBaseColor: (colorId: string) => void;
   padAlphaToEvenRows: () => void;
+  applyAlphaSymmetry: (mode: AlphaSymmetryMode) => void;
+
+  // Custom & built-in symmetry template management
+  saveCurrentAsCustomTemplate: (name: string) => Promise<CustomSymmetryTemplate | null>;
+  applyCustomTemplate: (id: string, options?: ApplyCustomTemplateOptions) => void;
+  renameCustomTemplateById: (id: string, name: string) => Promise<void>;
+  deleteCustomTemplateById: (id: string) => Promise<void>;
+  hideBuiltinTemplate: (key: string) => void;
+  restoreBuiltinTemplates: (patternType?: PatternType) => void;
 
   // Normal editing actions
   setNormalKnot: (row: number, idx: number, knotType?: NormalKnotType) => void;
@@ -424,6 +475,8 @@ export const useProjectStore = create<ProjectStoreState>()(
       return {
         project: initialProject,
         projectsList: [],
+        customTemplates: [],
+        hiddenBuiltinTemplates: readHiddenBuiltins(),
         isInitialized: false,
         isDirty: false,
         saveStatus: 'saved',
@@ -451,10 +504,14 @@ export const useProjectStore = create<ProjectStoreState>()(
         initialize: async () => {
           if (get().isInitialized) return;
           try {
-            const projects = await seedIfEmpty();
+            const [projects, customTemplates] = await Promise.all([
+              seedIfEmpty(),
+              listCustomTemplates().catch(() => [] as CustomSymmetryTemplate[]),
+            ]);
             const active = projects[0] ?? makeInitialProject();
             set({
               projectsList: projects,
+              customTemplates,
               project: cloneProject(active),
               activeColorId: pickInitialColorId(active),
               isInitialized: true,
@@ -759,6 +816,102 @@ export const useProjectStore = create<ProjectStoreState>()(
           const alpha = get().project.alpha;
           if (!alpha || alpha.rows % 2 === 0) return;
           get().resizeAlpha(alpha.cols, alpha.rows + 1);
+        },
+
+        applyAlphaSymmetry: (mode) => {
+          const { project, activeColorId } = get();
+          if (!project.alpha) return;
+          const baseId = project.alpha.baseColorId;
+          const nonBase = project.palette.filter((sw) => sw.id !== baseId);
+          const primaryId =
+            activeColorId && activeColorId !== baseId
+              ? activeColorId
+              : nonBase[0]?.id ?? baseId;
+          const secondaryId =
+            nonBase.find((sw) => sw.id !== primaryId)?.id ?? undefined;
+          const nextGrid = generateAlphaSymmetryGrid(
+            project.alpha.cols,
+            project.alpha.rows,
+            mode,
+            baseId,
+            primaryId,
+            secondaryId,
+          );
+          updateProject((draft) => {
+            if (!draft.alpha) return draft;
+            draft.alpha.grid = nextGrid;
+            return draft;
+          });
+        },
+
+        saveCurrentAsCustomTemplate: async (name) => {
+          const captured = captureCustomTemplateFromProject(
+            get().project,
+            name,
+            createTemplateId(),
+          );
+          if (!captured) return null;
+          const saved = await dbSaveCustomTemplate(captured);
+          set((state) => ({
+            customTemplates: [saved, ...state.customTemplates.filter((t) => t.id !== saved.id)],
+          }));
+          return saved;
+        },
+
+        applyCustomTemplate: (id, options) => {
+          const { project, customTemplates, activeColorId } = get();
+          const tpl = customTemplates.find((t) => t.id === id);
+          if (!tpl || tpl.patternType !== project.patternType) return;
+          const nextProject = applyCustomTemplateToProject(project, tpl, activeColorId, options);
+          const extra =
+            project.patternType === 'normal'
+              ? {
+                  ...(clearDraftPatch() ?? {}),
+                  activeColorId: nextProject.palette.some((s) => s.id === activeColorId)
+                    ? activeColorId
+                    : nextProject.palette[0]?.id ?? activeColorId,
+                }
+              : {
+                  activeColorId: nextProject.palette.some((s) => s.id === activeColorId)
+                    ? activeColorId
+                    : nextProject.palette[0]?.id ?? activeColorId,
+                };
+          updateProject(() => nextProject, extra);
+        },
+
+        renameCustomTemplateById: async (id, name) => {
+          const clean = name.trim().slice(0, 48);
+          if (!clean) return;
+          await dbRenameCustomTemplate(id, clean);
+          set((state) => ({
+            customTemplates: state.customTemplates.map((t) =>
+              t.id === id ? { ...t, name: clean } : t,
+            ),
+          }));
+        },
+
+        deleteCustomTemplateById: async (id) => {
+          await dbDeleteCustomTemplate(id);
+          set((state) => ({
+            customTemplates: state.customTemplates.filter((t) => t.id !== id),
+          }));
+        },
+
+        hideBuiltinTemplate: (key) => {
+          const current = get().hiddenBuiltinTemplates;
+          if (current.includes(key)) return;
+          const next = [...current, key];
+          persistHiddenBuiltins(next);
+          set({ hiddenBuiltinTemplates: next });
+        },
+
+        restoreBuiltinTemplates: (patternType) => {
+          const current = get().hiddenBuiltinTemplates;
+          const next = patternType
+            ? current.filter((k) => !k.startsWith(`${patternType}:`))
+            : [];
+          persistHiddenBuiltins(next);
+          set({ hiddenBuiltinTemplates: next });
         },
 
         setNormalKnot: (row, idx, knotType) => {

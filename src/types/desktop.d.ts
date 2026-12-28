@@ -13,6 +13,7 @@ export interface DesktopSaveFileResult {
 export interface IlmekDesktopApi {
   readonly isDesktop: true;
   readonly platform: string;
+  printPatternPdf: () => Promise<Uint8Array>;
   saveFile: (payload: DesktopSaveFilePayload) => Promise<DesktopSaveFileResult>;
 }
 

@@ -110,6 +110,7 @@ function sanitizeFilename(rawName) {
 
 function getSaveFilters(filename) {
   const ext = path.extname(filename).toLowerCase();
+  if (ext === '.pdf') return [{ name: 'A4 PDF', extensions: ['pdf'] }];
   if (ext === '.png') return [{ name: 'PNG Görseli', extensions: ['png'] }];
   if (ext === '.svg') return [{ name: 'Vektörel SVG', extensions: ['svg'] }];
   if (ext === '.gif') return [{ name: 'Animasyonlu GIF', extensions: ['gif'] }];
@@ -184,6 +185,16 @@ function registerAppProtocol() {
 }
 
 function registerIpcHandlers() {
+  ipcMain.handle('pattern:pdf', (event) => {
+    if (event.senderFrame !== event.sender.mainFrame) throw new Error('Geçersiz baskı isteği.');
+    return event.sender.printToPDF({
+      pageSize: 'A4',
+      preferCSSPageSize: true,
+      printBackground: true,
+      margins: { top: 0, bottom: 0, left: 0, right: 0 },
+    });
+  });
+
   ipcMain.handle('file:save', async (event, payload = {}) => {
     const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
     const safeName = sanitizeFilename(payload?.defaultFilename);

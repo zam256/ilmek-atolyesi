@@ -1,0 +1,93 @@
+#pattern-print {
+  position: fixed;
+  left: -300mm;
+  top: 0;
+  color-scheme: light;
+  color: #171717;
+  font: 10pt/1.25 "IBM Plex Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+  print-color-adjust: exact;
+}
+
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  body:has(#pattern-print), html:has(#pattern-print) {
+    height: auto;
+    overflow: visible;
+    background: white;
+  }
+  body:has(#pattern-print) > :not(#pattern-print) { display: none; }
+  #pattern-print { position: static; }
+}
+
+.pdf-sheet {
+  position: relative;
+  width: 210mm;
+  height: 296mm;
+  padding: 12mm 13mm;
+  background: white;
+  break-after: page;
+}
+
+.pdf-sheet:last-child { break-after: auto; }
+.pdf-sheet header { height: 33mm; border-bottom: 0.6mm solid var(--pdf-accent); }
+.pdf-sheet header div, .pdf-sheet footer, .pdf-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4mm;
+  color: var(--pdf-accent);
+}
+.pdf-sheet header b { letter-spacing: .12em; }
+.pdf-sheet h1 { margin: 3mm 0 1mm; font-size: 17pt; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.pdf-sheet h2 { font-size: 14pt; font-weight: 700; }
+.pdf-sheet footer {
+  position: absolute;
+  bottom: 11mm;
+  left: 13mm;
+  right: 13mm;
+  padding-top: 3mm;
+  border-top: .25mm solid #aaa;
+  font-size: 9pt;
+}
+.pdf-sheet footer b { flex-shrink: 0; }
+.pdf-subhead { height: 18mm; }
+.pdf-line {
+  display: grid;
+  grid-template-columns: 10mm 1fr 32mm 29mm 21mm 19mm;
+  align-items: center;
+  height: 9mm;
+  gap: 2mm;
+  border-bottom: .2mm solid #ccc;
+}
+.pdf-line > *, .pdf-sheet footer span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdf-line > :nth-last-child(-n+2) { justify-self: end; }
+.pdf-box { display: block; width: 4mm; height: 4mm; border: .3mm solid #555; border-radius: .7mm; }
+.pdf-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75mm;
+  width: 100%;
+  max-width: 24mm;
+  height: 6.4mm;
+  border: .2mm solid #999;
+  border-radius: 1mm;
+  font-size: 9pt;
+}
+.pdf-chip small { font-size: 7pt; }
+.pdf-chart p { margin-bottom: 2mm; }
+.pdf-row {
+  display: grid;
+  grid-template-columns: 12mm 1fr 9mm;
+  align-items: center;
+  gap: 1mm;
+  height: 7.3mm;
+  text-align: center;
+}
+.pdf-row > i { justify-self: center; }
+.pdf-start { height: 14mm; font-size: 8pt; color: var(--pdf-accent); }
+.pdf-cells { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.pdf-cells > span { min-width: 0; padding: 0 .25mm; }
+.pdf-start .pdf-chip { display: flex; margin: .6mm auto 0; height: 5mm; }
+.pdf-start + .pdf-row { border-top: .25mm solid #bbb; }

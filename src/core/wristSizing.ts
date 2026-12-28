@@ -133,6 +133,11 @@ export function expandProjectToRowCount(
   const clamped = Math.max(MIN_TARGET_ROWS, Math.min(MAX_TARGET_ROWS, rounded));
   const safeRows = clamped % 2 === 1 ? Math.min(MAX_TARGET_ROWS, clamped + 1) : clamped;
 
+  return expandExactRows(project, safeRows);
+}
+
+// A printed repeat can have an odd row count or exceed the wrist sizing limit.
+function expandExactRows(project: BraceletProject, safeRows: number): BraceletProject {
   const next = cloneProject(project);
   next.repeatCount = 1;
 
@@ -193,13 +198,30 @@ export function calculateFullLengthBraceletPlan(
 ): FullLengthBraceletPlan {
   const sizing = normalizeBraceletSizing(sizingInput ?? project.sizing);
   const preset = TENSION_PRESETS[sizing.tension];
-  const paletteMeta = buildPaletteMeta(project.palette);
 
   const rawTarget = Math.max(MIN_TARGET_ROWS, Math.round(sizing.wristCm * preset.rowsPerCm));
   const targetRows = Math.min(
     MAX_TARGET_ROWS,
     rawTarget % 2 === 1 ? rawTarget + 1 : rawTarget,
   );
+  return planRows(project, sizing, targetRows);
+}
+
+export function calculateRepeatPlan(project: BraceletProject, repeats: number): FullLengthBraceletPlan {
+  const rows = project[project.patternType]?.rows;
+  if (!rows || !Number.isInteger(repeats) || repeats < 1 || repeats > 12) {
+    throw new Error('Şablon veya tekrar sayısı geçersiz.');
+  }
+  return planRows(project, normalizeBraceletSizing(project.sizing), rows * repeats);
+}
+
+function planRows(
+  project: BraceletProject,
+  sizing: BraceletSizingConfig,
+  targetRows: number,
+): FullLengthBraceletPlan {
+  const paletteMeta = buildPaletteMeta(project.palette);
+  const preset = TENSION_PRESETS[sizing.tension];
   const actualLengthCm = Number((targetRows / preset.rowsPerCm).toFixed(1));
 
   const baseRows = Math.max(
@@ -212,7 +234,7 @@ export function calculateFullLengthBraceletPlan(
   const remainderRows = targetRows % baseRows;
   const repeatCountToCover = Math.max(1, Math.ceil(targetRows / baseRows));
 
-  const fullProject = expandProjectToRowCount(project, targetRows);
+  const fullProject = expandExactRows(project, targetRows);
   fullProject.sizing = { ...sizing };
 
   const strandCuts: StrandCutRequirement[] = [];

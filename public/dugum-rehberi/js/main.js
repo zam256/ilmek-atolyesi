@@ -584,6 +584,23 @@ const qKnot = params.get('knot');
 if (qKnot && KNOT_META[qKnot.toUpperCase()]) {
   state.knotType = qKnot.toUpperCase();
 }
+// The pattern stores colors by position. The mesh uses working/core roles.
+const left = params.get('left');
+const right = params.get('right');
+const hexColor = /^#[0-9a-f]{6}$/i;
+if (hexColor.test(left) && hexColor.test(right)) {
+  const leftWorks = KNOT_META[state.knotType].workingSide === 'left';
+  PALETTES.unshift({
+    name: 'Şablon',
+    work: leftWorks ? left : right,
+    core: leftWorks ? right : left,
+  });
+  document.querySelector('.knot-switcher').remove();
+  btnSwapColors.remove();
+  paletteBtn.remove();
+  document.querySelector('.brand-text h1').textContent = 'Canlı Örme';
+  document.querySelector('.brand-text p').textContent = 'Şablondaki ip renkleriyle adım adım';
+}
 const qU = params.get('u');
 if (qU !== null && !Number.isNaN(Number(qU))) {
   state.u = Math.max(0, Math.min(1, Number(qU)));

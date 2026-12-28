@@ -5,6 +5,7 @@ import {
   Download,
   FileCode2,
   FileImage,
+  Printer,
   Film,
   Grid3X3,
   Layers,
@@ -26,6 +27,7 @@ import {
   downloadExportResult,
   exportHighResPng,
 } from '../../core/exporter/pngExporter';
+import { exportPatternPdf } from './PatternPdf';
 import { exportVectorSvg } from '../../core/exporter/svgExporter';
 import { getProjectRepeatCount, useProjectStore } from '../../store/useProjectStore';
 import type {
@@ -176,6 +178,8 @@ export const ExportStudio: React.FC = () => {
   const [includeLegend, setIncludeLegend] = useState(true);
   const [staticRealistic, setStaticRealistic] = useState(false);
   const projectRepeat = getProjectRepeatCount(project);
+  const [pdfFullLength, setPdfFullLength] = useState(useProjectStore.getState().previewFullLength);
+  const [monochrome, setMonochrome] = useState(false);
   const [staticRepeat, setStaticRepeat] = useState(projectRepeat);
 
   // Animation export options
@@ -207,7 +211,7 @@ export const ExportStudio: React.FC = () => {
 
   // Export progress & toast feedback
   const [isExporting, setIsExporting] = useState(false);
-  const [activeTask, setActiveTask] = useState<'png' | 'svg' | 'gif' | 'webm' | null>(null);
+  const [activeTask, setActiveTask] = useState<'pdf' | 'png' | 'svg' | 'gif' | 'webm' | null>(null);
   const [exportProgress, setExportProgress] = useState(0);
   const [exportStatusText, setExportStatusText] = useState('');
   const abortRef = useRef<AbortController | null>(null);
@@ -411,6 +415,21 @@ export const ExportStudio: React.FC = () => {
     }
   };
 
+  const handleExportPdf = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    setActiveTask('pdf');
+    try {
+      const filename = await exportPatternPdf({ project, repeats: staticRepeat, fullLength: pdfFullLength, monochrome });
+      if (filename) showToast('success', 'PDF kaydedildi', filename);
+    } catch (error) {
+      showToast('error', 'PDF kaydedilemedi', error instanceof Error ? error.message : 'Baskı hatası');
+    } finally {
+      setIsExporting(false);
+      setActiveTask(null);
+    }
+  };
+
   const handleExportPng = async () => {
     if (isExporting) return;
     setIsExporting(true);
@@ -579,7 +598,7 @@ export const ExportStudio: React.FC = () => {
                 : project.normal
                   ? `Normal (${project.normal.stringCount} ip × ${project.normal.rows} sıra)`
                   : 'Şablon'}
-              {' — yüksek çözünürlüklü PNG, vektörel SVG, GIF ve WebM üretin.'}
+              {' — A4 PDF, yüksek çözünürlüklü PNG, vektörel SVG, GIF ve WebM üretin.'}
             </p>
           </div>
 
@@ -596,6 +615,39 @@ export const ExportStudio: React.FC = () => {
             </span>
           </div>
         </header>
+
+        <section className="glass-panel flex flex-wrap items-center gap-4 rounded-2xl px-5 py-4">
+          <div className="mr-auto">
+            <h2 className="font-display text-sm font-semibold text-[var(--text-bright)]">A4 örme rehberi</h2>
+            <p className="mt-1 text-xs text-[var(--muted)]">İp alışverişi, kesim listesi ve işaretlenebilir sıralar</p>
+          </div>
+          <select
+            aria-label="PDF şablon uzunluğu"
+            value={pdfFullLength ? 'full' : staticRepeat}
+            onChange={(event) => {
+              const value = event.target.value;
+              setPdfFullLength(value === 'full');
+              if (value !== 'full') setStaticRepeat(Number(value));
+            }}
+            className="focus-ring rounded-xl border border-[var(--border)] bg-[var(--elevated)] px-3 py-2 text-xs"
+          >
+            <option value="full">Tam boy · {project.sizing?.wristCm ?? 16.5} cm bilek</option>
+            {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1} tekrar</option>)}
+          </select>
+          <label className="flex cursor-pointer items-center gap-2 text-xs">
+            <input type="checkbox" checked={monochrome} onChange={e => setMonochrome(e.target.checked)} className="accent-[var(--amber)]" />
+            Siyah-beyaz
+          </label>
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={handleExportPdf}
+            className="focus-ring flex cursor-pointer items-center gap-2 rounded-xl bg-[var(--amber)] px-4 py-2.5 text-sm font-bold text-[var(--amber-ink)] hover:brightness-110 disabled:opacity-55"
+          >
+            {activeTask === 'pdf' ? <Loader2 size={16} className="animate-spin" /> : <Printer size={16} />}
+            {window.ilmekDesktop?.isDesktop ? 'PDF Kaydet' : 'Yazdır / PDF'}
+          </button>
+        </section>
 
         {/* Main 2-column grid */}
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
@@ -1117,7 +1169,7 @@ export const ExportStudio: React.FC = () => {
             </div>
 
             {/* Active progress bar */}
-            {isExporting && (
+            {isExporting && activeTask !== 'pdf' && (
               <div
                 className="flex flex-col gap-2 rounded-xl px-4 py-3"
                 style={{

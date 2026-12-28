@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, CheckCircle2, ChevronLeft, RotateCcw } from 'lucide-react';
+import { Box, Check, CheckCircle2, ChevronLeft, RotateCcw } from 'lucide-react';
 import type {
   AlphaComputation, AlphaKnotCell, BraceletProject, NormalComputation, NormalKnotResult,
 } from '../../types/bracelet';
+import { GuideDialog } from '../layout/KnotGuide';
 import { getContrastArrowColor } from '../../core/yarnShader';
 
 interface Props {
@@ -47,6 +48,7 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
   for (const row of rows) offsets.push(offsets[offsets.length - 1] + row.length);
   const total = offsets[rows.length];
   const [done, setDone] = useState(() => readProgress(storageKey, total));
+  const [guideKnot, setGuideKnot] = useState<NormalKnotResult | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLSpanElement>(null);
@@ -129,15 +131,24 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
                       const index = offsets[r] + (backwards(r) ? cells.length - 1 - i : i);
                       const selected = index === done;
                       const arrow = 'knotType' in cell ? arrows[cell.knotType] : cell.direction === 'R' ? '→' : '←';
+                      const symbol = index < done ? <Check size={17} /> : arrow;
+                      const circle = `flex size-9 items-center justify-center rounded-full text-sm font-bold shadow-sm ${selected ? 'ring-2 ring-[var(--amber)] ring-offset-2 ring-offset-[var(--bg)]' : ''} ${index < done ? 'opacity-50' : ''}`;
+                      const style = { backgroundColor: hex, color: getContrastArrowColor(hex) };
                       return (
-                        <span
-                          key={i}
-                          ref={index === Math.min(done, total - 1) ? marker : null}
-                          aria-current={selected ? 'step' : undefined}
-                          className={`flex size-9 items-center justify-center rounded-full text-sm font-bold shadow-sm ${selected ? 'ring-2 ring-[var(--amber)] ring-offset-2 ring-offset-[var(--bg)]' : ''} ${index < done ? 'opacity-50' : ''}`}
-                          style={{ backgroundColor: hex, color: getContrastArrowColor(hex) }}
-                        >
-                          {index < done ? <Check size={17} /> : arrow}
+                        <span key={i} ref={index === Math.min(done, total - 1) ? marker : null} aria-current={selected ? 'step' : undefined}>
+                          {'knotType' in cell ? (
+                            <button
+                              type="button"
+                              aria-haspopup="dialog"
+                              aria-label={`Sıra ${r + 1}, düğüm ${i + 1}, ${cell.knotType} 3B rehberi`}
+                              title={`${knotNames[cell.knotType]} · 3B izle`}
+                              onClick={() => setGuideKnot(cell)}
+                              className={`${circle} focus-ring cursor-pointer hover:scale-110 hover:opacity-100`}
+                              style={style}
+                            >
+                              {symbol}
+                            </button>
+                          ) : <span className={circle} style={style}>{symbol}</span>}
                         </span>
                       );
                     })}
@@ -171,6 +182,14 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
                   <h3 className="font-display text-xl font-bold">{arrows[current.knotType]} {knotNames[current.knotType]} ({current.knotType})</h3>
                   {thread(current.leftColorId, current.leftHex, `Sol · ${current.leftCol + 1}. ip · ${current.winnerStringIndex === current.leftStringIndex ? 'Aktif' : 'Sabit'}`)}
                   {thread(current.rightColorId, current.rightHex, `Sağ · ${current.rightCol + 1}. ip · ${current.winnerStringIndex === current.rightStringIndex ? 'Aktif' : 'Sabit'}`)}
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => setGuideKnot(current)}
+                    className="focus-ring flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--petrol-border)] bg-[var(--petrol)] py-2.5 text-sm font-semibold text-[var(--petrol-text-on)] hover:bg-[var(--petrol-hover)]"
+                  >
+                    <Box size={17} /> Düğümü 3B izle
+                  </button>
                   <p className="text-xs text-[var(--muted)]">{current.swaps ? 'İpler yer değiştirir.' : 'İpler kendi tarafında kalır.'}</p>
                 </>
               ) : (
@@ -207,6 +226,7 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
           )}
         </div>
       </aside>
+      {guideKnot && <GuideDialog knot={guideKnot} onClose={() => setGuideKnot(null)} />}
     </section>
   );
 }

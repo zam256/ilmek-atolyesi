@@ -3,6 +3,7 @@ import { Download, FolderKanban, Sparkles, X } from 'lucide-react';
 import { registerThumbnailGenerator, useProjectStore } from './store/useProjectStore';
 import { generateThumbnailDataUrl } from './core/canvasRenderer';
 import { TopBar, type PrimaryWorkspaceId } from './components/layout/TopBar';
+import { PhotoTab } from './components/photo/PhotoTab';
 import { StudioTab } from './components/studio/StudioTab';
 import { PatternPreviewTab } from './components/preview/PatternPreviewTab';
 import { WristCalculatorTab } from './components/sizing/WristCalculatorTab';
@@ -27,6 +28,7 @@ const TAB_KEYS: Record<string, StudioTabId> = {
   '3': 'sizing',
   '4': 'library',
   '5': 'export',
+  '6': 'photo',
 };
 
 interface WorkspaceOverlayDrawerProps {
@@ -55,12 +57,12 @@ function WorkspaceOverlayDrawer({
   const subtitle = isLibrary
     ? 'Kayıtlı projelerinizi açın, çoğaltın veya yeni şablon başlatın'
     : 'Yüksek çözünürlüklü PNG, vektörel SVG, animasyonlu GIF ve WebM üretin';
-  const returnLabel =
-    returnWorkspace === 'preview'
-      ? 'Tam Şablona Dön'
-      : returnWorkspace === 'sizing'
-        ? 'Bilek & Kesime Dön'
-        : 'Stüdyoya Dön';
+  const returnLabel = {
+    photo: 'Fotoğrafa Dön',
+    preview: 'Tam Şablona Dön',
+    sizing: 'Bilek & Kesime Dön',
+    studio: 'Stüdyoya Dön',
+  }[returnWorkspace];
 
   const scrimColor =
     theme === 'dark' ? 'rgba(18, 15, 12, 0.56)' : 'rgba(54, 29, 0, 0.24)';
@@ -210,13 +212,13 @@ export function App(): React.ReactElement {
 
   const isOverlayOpen = activeTab === 'library' || activeTab === 'export';
   const currentWorkspace: PrimaryWorkspaceId =
-    activeTab === 'studio' || activeTab === 'preview' || activeTab === 'sizing'
+    activeTab !== 'library' && activeTab !== 'export'
       ? activeTab
       : lastWorkspace;
 
   // Remember the active primary workspace so overlays return cleanly without remounting
   useEffect(() => {
-    if (activeTab === 'studio' || activeTab === 'preview' || activeTab === 'sizing') {
+    if (activeTab !== 'library' && activeTab !== 'export') {
       setLastWorkspace(activeTab);
     }
   }, [activeTab]);
@@ -368,9 +370,12 @@ export function App(): React.ReactElement {
           <StudioTab />
         ) : currentWorkspace === 'preview' ? (
           <PatternPreviewTab />
-        ) : (
+        ) : currentWorkspace === 'sizing' ? (
           <WristCalculatorTab />
-        )}
+        ) : null}
+        <div hidden={currentWorkspace !== 'photo'} className="h-full">
+          <PhotoTab />
+        </div>
 
         {isOverlayOpen && (
           <WorkspaceOverlayDrawer

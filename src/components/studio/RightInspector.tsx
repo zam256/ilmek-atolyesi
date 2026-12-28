@@ -284,7 +284,12 @@ export function RightInspector() {
   const [collapsed, setCollapsed] = useState(false);
   const [editingSwatchId, setEditingSwatchId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [selectedPresetId, setSelectedPresetId] = useState('kehribar-petrol');
+  const selectedPresetId = CURATED_PALETTES.find(preset =>
+    preset.swatches.length === project.palette.length &&
+    preset.swatches.every((color, i) =>
+      color.id === project.palette[i].id && color.hex === project.palette[i].hex
+    )
+  )?.id ?? '';
   const [loopFeedback, setLoopFeedback] = useState<string | null>(null);
 
   const [showSaveTemplateForm, setShowSaveTemplateForm] = useState(false);
@@ -590,7 +595,6 @@ export function RightInspector() {
             value={selectedPresetId}
             onChange={(e) => {
               const id = e.target.value;
-              setSelectedPresetId(id);
               applyPresetPalette(id);
               setEditingSwatchId(null);
             }}
@@ -602,6 +606,7 @@ export function RightInspector() {
               color: 'var(--text-bright)',
             }}
           >
+            <option value="" disabled>Özel palet</option>
             {CURATED_PALETTES.map((preset) => (
               <option
                 key={preset.id}

@@ -6,6 +6,7 @@ import {
   Download,
   Eye,
   FolderKanban,
+  ImagePlus,
   Loader2,
   Moon,
   Palette,
@@ -17,7 +18,7 @@ import {
 import { useProjectStore } from '../../store/useProjectStore';
 import type { PatternType } from '../../types/bracelet';
 
-export type PrimaryWorkspaceId = 'studio' | 'preview' | 'sizing';
+export type PrimaryWorkspaceId = 'studio' | 'preview' | 'sizing' | 'photo';
 
 interface TopBarProps {
   /** Underlying workspace kept mounted while Kütüphane or Dışa Aktar overlay is open */
@@ -56,6 +57,14 @@ const WORKSPACE_TABS: Array<{
     tooltip: 'Bilek Ölçüsü & İp Kesim Hesaplayıcı (Kısayol: 3)',
     icon: Ruler,
   },
+  {
+    id: 'photo',
+    label: 'Fotoğraftan',
+    shortLabel: 'Fotoğraf',
+    shortcut: '6',
+    tooltip: 'Fotoğraftan Alpha şablonu oluştur (Kısayol: 6)',
+    icon: ImagePlus,
+  },
 ];
 
 export function TopBar({ activeWorkspace }: TopBarProps) {
@@ -81,7 +90,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
 
   const isOverlayOpen = activeTab === 'library' || activeTab === 'export';
   const resolvedWorkspace: PrimaryWorkspaceId =
-    activeTab === 'studio' || activeTab === 'preview' || activeTab === 'sizing'
+    !isOverlayOpen
       ? activeTab
       : (activeWorkspace ?? 'studio');
 
@@ -174,7 +183,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
             </svg>
           </div>
           <span
-            className="font-display hidden text-[14px] font-semibold tracking-tight xl:inline"
+            className="font-display hidden text-[14px] font-semibold tracking-tight 2xl:inline"
             style={{ color: 'var(--text-bright)' }}
           >
             İlmek Atölyesi
@@ -187,8 +196,10 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
           aria-hidden="true"
         />
 
-        {/* Wider inline-editable project title so full names read cleanly at 1280px */}
-        <div className="min-w-0 max-w-[240px] w-[164px] lg:w-[180px] xl:w-[232px]">
+        {resolvedWorkspace === 'photo' && (
+          <span className="truncate text-sm font-semibold text-[var(--amber-text)]">Yeni Alpha şablonu</span>
+        )}
+        <div hidden={resolvedWorkspace === 'photo'} className="min-w-0 max-w-[240px] w-[164px] lg:w-[180px] xl:w-[232px]">
           <input
             type="text"
             value={draftTitle}
@@ -215,7 +226,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
 
         {/* Crisp Alpha | Normal segmented pill switcher */}
         <div
-          className="hidden shrink-0 items-center rounded-full border p-0.5 sm:flex"
+          className={`hidden shrink-0 items-center rounded-full border p-0.5 ${resolvedWorkspace === 'photo' ? '' : 'sm:flex'}`}
           style={{
             backgroundColor: 'var(--bg-subtle)',
             borderColor: 'var(--border)',
@@ -266,7 +277,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
         </div>
       </div>
 
-      {/* Center: Clean 3-mode primary workspace pill — Stüdyo (1) | Tam Şablon (2) | Bilek & Kesim (3) */}
+      {/* Workspace tabs */}
       <nav
         className="flex shrink-0 items-center gap-0.5 rounded-full border p-0.5"
         style={{
@@ -362,7 +373,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
             className="h-3.5 w-3.5 shrink-0"
             style={{ color: isLibraryOpen ? 'var(--amber-text)' : 'var(--muted)' }}
           />
-          <span className="hidden lg:inline">Kütüphane</span>
+          <span className="hidden xl:inline">Kütüphane</span>
         </button>
 
         {/* Dışa Aktar overlay trigger (5) */}
@@ -389,7 +400,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
           }
         >
           <Download className="h-3.5 w-3.5 shrink-0" />
-          <span className="hidden lg:inline">Dışa Aktar</span>
+          <span className="hidden xl:inline">Dışa Aktar</span>
         </button>
 
         <span

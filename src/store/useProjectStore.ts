@@ -333,6 +333,7 @@ export interface ProjectStoreState {
   showArrows: boolean;
   showGrid: boolean;
   realisticView: boolean;
+  previewFullLength: boolean;
   alphaDiagramStyle: AlphaDiagramStyle;
   showLivePreview: boolean;
   seamlessPreview: boolean;
@@ -423,6 +424,7 @@ export interface ProjectStoreState {
   setShowArrows: (enabled: boolean) => void;
   setShowGrid: (enabled: boolean) => void;
   setRealisticView: (enabled: boolean) => void;
+  setPreviewFullLength: (enabled: boolean) => void;
   setAlphaDiagramStyle: (style: AlphaDiagramStyle) => void;
   toggleAlphaDiagramStyle: () => void;
   setShowLivePreview: (show: boolean) => void;
@@ -506,6 +508,7 @@ export const useProjectStore = create<ProjectStoreState>()(
         showArrows: true,
         showGrid: true,
         realisticView: false,
+        previewFullLength: false,
         alphaDiagramStyle: 'pixels',
         showLivePreview: true,
         seamlessPreview: readInitialSeamlessPreview(),
@@ -1440,6 +1443,7 @@ export const useProjectStore = create<ProjectStoreState>()(
         setShowArrows: (showArrows) => set({ showArrows }),
         setShowGrid: (showGrid) => set({ showGrid }),
         setRealisticView: (realisticView) => set({ realisticView }),
+        setPreviewFullLength: (previewFullLength) => set({ previewFullLength }),
         setAlphaDiagramStyle: (alphaDiagramStyle) => set({ alphaDiagramStyle }),
         toggleAlphaDiagramStyle: () =>
           set((state) => ({

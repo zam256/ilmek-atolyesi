@@ -9,13 +9,14 @@ import {
   Moon,
   Palette,
   Redo2,
+  Ruler,
   Sun,
   Undo2,
 } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { PatternType } from '../../types/bracelet';
 
-export type PrimaryWorkspaceId = 'studio' | 'preview';
+export type PrimaryWorkspaceId = 'studio' | 'preview' | 'sizing';
 
 interface TopBarProps {
   /** Underlying workspace kept mounted while Kütüphane or Dışa Aktar overlay is open */
@@ -43,8 +44,16 @@ const WORKSPACE_TABS: Array<{
     label: 'Tam Şablon',
     shortLabel: 'Şablon',
     shortcut: '2',
-    tooltip: 'Tam Şablon — Önizleme ve İp Hesaplayıcı (Kısayol: 2)',
+    tooltip: 'Tam Şablon — Teknik diyagram ve gerçekçi bileklik önizlemesi (Kısayol: 2)',
     icon: Eye,
+  },
+  {
+    id: 'sizing',
+    label: 'Bilek & Kesim',
+    shortLabel: 'Kesim',
+    shortcut: '3',
+    tooltip: 'Bilek Ölçüsü & İp Kesim Hesaplayıcı (Kısayol: 3)',
+    icon: Ruler,
   },
 ];
 
@@ -71,7 +80,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
 
   const isOverlayOpen = activeTab === 'library' || activeTab === 'export';
   const resolvedWorkspace: PrimaryWorkspaceId =
-    activeTab === 'studio' || activeTab === 'preview'
+    activeTab === 'studio' || activeTab === 'preview' || activeTab === 'sizing'
       ? activeTab
       : (activeWorkspace ?? 'studio');
 
@@ -256,7 +265,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
         </div>
       </div>
 
-      {/* Center: Clean 2-mode primary workspace pill — Stüdyo (1) | Tam Şablon (2) */}
+      {/* Center: Clean 3-mode primary workspace pill — Stüdyo (1) | Tam Şablon (2) | Bilek & Kesim (3) */}
       <nav
         className="flex shrink-0 items-center gap-0.5 rounded-full border p-0.5"
         style={{
@@ -325,11 +334,11 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
 
       {/* Right: Overlay drawers (Kütüphane, Dışa Aktar) + Undo/Redo + Save dot + Theme */}
       <div className="flex shrink-0 items-center gap-1.5">
-        {/* Kütüphane overlay trigger (3) */}
+        {/* Kütüphane overlay trigger (4) */}
         <button
           type="button"
           onClick={() => handleToggleOverlay('library')}
-          title="Kütüphane panelini aç/kapat (Kısayol: 3)"
+          title="Kütüphane panelini aç/kapat (Kısayol: 4)"
           aria-pressed={isLibraryOpen}
           aria-expanded={isLibraryOpen}
           className="focus-ring flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-all hover:bg-[var(--elevated-hover)] lg:px-2.5"
@@ -355,11 +364,11 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
           <span className="hidden lg:inline">Kütüphane</span>
         </button>
 
-        {/* Dışa Aktar overlay trigger (4) */}
+        {/* Dışa Aktar overlay trigger (5) */}
         <button
           type="button"
           onClick={() => handleToggleOverlay('export')}
-          title="Dışa Aktar panelini aç/kapat (Kısayol: 4)"
+          title="Dışa Aktar panelini aç/kapat (Kısayol: 5)"
           aria-pressed={isExportOpen}
           aria-expanded={isExportOpen}
           className="focus-ring flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition-all hover:border-[var(--petrol)] lg:px-2.5"

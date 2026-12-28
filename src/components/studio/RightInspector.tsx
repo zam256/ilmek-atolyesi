@@ -1172,7 +1172,7 @@ export function RightInspector() {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveTab('preview')}
+                onClick={() => setActiveTab('sizing')}
                 className="focus-ring shrink-0 cursor-pointer rounded-md border px-2 py-1 text-[10px] font-semibold transition-colors hover:bg-[var(--elevated-hover)]"
                 style={{
                   backgroundColor: 'var(--amber-surface)',

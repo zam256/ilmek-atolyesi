@@ -5,6 +5,7 @@ import { generateThumbnailDataUrl } from './core/canvasRenderer';
 import { TopBar, type PrimaryWorkspaceId } from './components/layout/TopBar';
 import { StudioTab } from './components/studio/StudioTab';
 import { PatternPreviewTab } from './components/preview/PatternPreviewTab';
+import { WristCalculatorTab } from './components/sizing/WristCalculatorTab';
 import { LibraryTab } from './components/library/LibraryTab';
 import { ExportStudio } from './components/export/ExportStudio';
 import type { StudioTabId, ThemeMode } from './types/bracelet';
@@ -23,8 +24,9 @@ function isEditableTarget(target: EventTarget | null): boolean {
 const TAB_KEYS: Record<string, StudioTabId> = {
   '1': 'studio',
   '2': 'preview',
-  '3': 'library',
-  '4': 'export',
+  '3': 'sizing',
+  '4': 'library',
+  '5': 'export',
 };
 
 interface WorkspaceOverlayDrawerProps {
@@ -53,7 +55,12 @@ function WorkspaceOverlayDrawer({
   const subtitle = isLibrary
     ? 'Kayıtlı projelerinizi açın, çoğaltın veya yeni şablon başlatın'
     : 'Yüksek çözünürlüklü PNG, vektörel SVG, animasyonlu GIF ve WebM üretin';
-  const returnLabel = returnWorkspace === 'preview' ? 'Tam Şablona Dön' : 'Stüdyoya Dön';
+  const returnLabel =
+    returnWorkspace === 'preview'
+      ? 'Tam Şablona Dön'
+      : returnWorkspace === 'sizing'
+        ? 'Bilek & Kesime Dön'
+        : 'Stüdyoya Dön';
 
   const scrimColor =
     theme === 'dark' ? 'rgba(18, 15, 12, 0.56)' : 'rgba(54, 29, 0, 0.24)';
@@ -203,11 +210,13 @@ export function App(): React.ReactElement {
 
   const isOverlayOpen = activeTab === 'library' || activeTab === 'export';
   const currentWorkspace: PrimaryWorkspaceId =
-    activeTab === 'studio' || activeTab === 'preview' ? activeTab : lastWorkspace;
+    activeTab === 'studio' || activeTab === 'preview' || activeTab === 'sizing'
+      ? activeTab
+      : lastWorkspace;
 
   // Remember the active primary workspace so overlays return cleanly without remounting
   useEffect(() => {
-    if (activeTab === 'studio' || activeTab === 'preview') {
+    if (activeTab === 'studio' || activeTab === 'preview' || activeTab === 'sizing') {
       setLastWorkspace(activeTab);
     }
   }, [activeTab]);
@@ -330,7 +339,13 @@ export function App(): React.ReactElement {
 
       <main className="relative min-h-0 flex-1 overflow-hidden">
         {/* Live primary workspace stays mounted while Kütüphane / Dışa Aktar overlays open */}
-        {currentWorkspace === 'studio' ? <StudioTab /> : <PatternPreviewTab />}
+        {currentWorkspace === 'studio' ? (
+          <StudioTab />
+        ) : currentWorkspace === 'preview' ? (
+          <PatternPreviewTab />
+        ) : (
+          <WristCalculatorTab />
+        )}
 
         {isOverlayOpen && (
           <WorkspaceOverlayDrawer

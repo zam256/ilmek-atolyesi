@@ -1,3 +1,4 @@
+import { KnotGuide } from './KnotGuide';
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import {
@@ -173,7 +174,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
             </svg>
           </div>
           <span
-            className="font-display hidden text-[14px] font-semibold tracking-tight lg:inline"
+            className="font-display hidden text-[14px] font-semibold tracking-tight xl:inline"
             style={{ color: 'var(--text-bright)' }}
           >
             İlmek Atölyesi
@@ -187,7 +188,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
         />
 
         {/* Wider inline-editable project title so full names read cleanly at 1280px */}
-        <div className="min-w-[160px] max-w-[240px] w-[164px] lg:w-[180px] xl:w-[232px]">
+        <div className="min-w-0 max-w-[240px] w-[164px] lg:w-[180px] xl:w-[232px]">
           <input
             type="text"
             value={draftTitle}
@@ -315,10 +316,10 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
                   color: isDirectActive || isUnderlyingActive ? accentColor : 'currentColor',
                 }}
               />
-              <span className="hidden lg:inline">{ws.label}</span>
-              <span className="inline lg:hidden">{ws.shortLabel}</span>
+              <span className="hidden xl:inline">{ws.label}</span>
+              <span className="inline xl:hidden">{ws.shortLabel}</span>
               <kbd
-                className="font-mono-num hidden rounded-full px-1.5 text-[10px] leading-4 xl:inline"
+                className="font-mono-num hidden rounded-full px-1.5 text-[10px] leading-4 2xl:inline"
                 style={{
                   backgroundColor: isDirectActive ? 'var(--elevated)' : 'var(--panel)',
                   color: 'var(--muted-soft)',
@@ -477,6 +478,8 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
           </span>
         </button>
 
+        <KnotGuide />
+
         {/* Dark / Light theme toggle */}
         <button
           type="button"
@@ -497,12 +500,12 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
           {theme === 'dark' ? (
             <>
               <Sun className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--amber)' }} />
-              <span className="hidden xl:inline">Açık Kehribar</span>
+              <span className="hidden 2xl:inline">Açık Kehribar</span>
             </>
           ) : (
             <>
               <Moon className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--petrol-ink)' }} />
-              <span className="hidden xl:inline">Koyu Kehribar</span>
+              <span className="hidden 2xl:inline">Koyu Kehribar</span>
             </>
           )}
         </button>

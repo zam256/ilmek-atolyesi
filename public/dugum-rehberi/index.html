@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Normal Düğüm — 3B İlmek Animasyonu</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="canvas-wrap" aria-label="3B Normal Düğüm Animasyonu"></div>
+
+  <!-- Top Bar: Title + 4 Arrow-Based Knot Selectors + Theme -->
+  <header class="hud-top">
+    <div class="brand-card">
+      <div class="brand-dot" aria-hidden="true"></div>
+      <div class="brand-text">
+        <h1>Normal Düğüm 3B</h1>
+        <p>Ok Gösterimine Göre Adım Adım Atölye Önizlemesi</p>
+      </div>
+    </div>
+
+    <nav class="knot-switcher" role="group" aria-label="Düğüm Ok Türü Seçici">
+      <button type="button" class="knot-pill active" data-knot="FK" aria-pressed="true" title="FK — İleri Düğüm (↘)">
+        <svg viewBox="0 0 24 24" class="glyph" fill="none" aria-hidden="true">
+          <path d="M6 6L18 18M18 18V9.5M18 18H9.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="k-meta"><strong>FK</strong><small>İleri</small></span>
+      </button>
+
+      <button type="button" class="knot-pill" data-knot="BK" aria-pressed="false" title="BK — Geri Düğüm (↙)">
+        <svg viewBox="0 0 24 24" class="glyph" fill="none" aria-hidden="true">
+          <path d="M18 6L6 18M6 18V9.5M6 18H14.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="k-meta"><strong>BK</strong><small>Geri</small></span>
+      </button>
+
+      <button type="button" class="knot-pill" data-knot="FBK" aria-pressed="false" title="FBK — İleri-Geri Düğüm (↘↙)">
+        <svg viewBox="0 0 24 24" class="glyph" fill="none" aria-hidden="true">
+          <path d="M7 5L16.5 11.5L9.5 17.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M9.5 12.5V17.5H14.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="k-meta"><strong>FBK</strong><small>İleri-Geri</small></span>
+      </button>
+
+      <button type="button" class="knot-pill" data-knot="BFK" aria-pressed="false" title="BFK — Geri-İleri Düğüm (↙↘)">
+        <svg viewBox="0 0 24 24" class="glyph" fill="none" aria-hidden="true">
+          <path d="M17 5L7.5 11.5L14.5 17.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M14.5 12.5V17.5H9.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="k-meta"><strong>BFK</strong><small>Geri-İleri</small></span>
+      </button>
+    </nav>
+
+    <button id="btn-theme" class="pill-btn" type="button">Açık Stüdyo</button>
+  </header>
+
+  <!-- Right Floating Info Card -->
+  <aside class="info-card" aria-live="polite">
+    <div class="info-head">
+      <span id="info-arrow" class="arrow-badge">↘</span>
+      <div>
+        <h2 id="info-title">FK — İleri Düğüm</h2>
+        <span id="info-swap-pill" class="swap-pill pill-swap">İpler yer değiştirir</span>
+      </div>
+    </div>
+
+    <div class="step-box">
+      <span id="info-step-badge" class="step-badge">Adım 1 / 8</span>
+      <h3 id="info-step-title">Başlangıç Konumu</h3>
+      <p id="info-step-desc"></p>
+    </div>
+
+    <p id="info-rule" class="rule-note"></p>
+
+    <div class="strand-legend">
+      <div class="legend-item"><span id="dot-work" class="color-dot"></span><span id="lbl-work">Sol ip (Aktif)</span></div>
+      <div class="legend-item"><span id="dot-core" class="color-dot"></span><span id="lbl-core">Sağ ip (Sabit)</span></div>
+    </div>
+  </aside>
+
+  <!-- Bottom Playback & Camera Dock -->
+  <section class="dock" aria-label="Oynatma ve Kamera Kontrolleri">
+    <div class="dock-scrubber-row">
+      <div class="transport">
+        <button id="btn-reset" class="icon-btn" type="button" title="Başa Al (R)" aria-label="Başa Al">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M4 12a8 8 0 1 0 2.34-5.66L4 8.6V4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="btn-prev-step" class="icon-btn" type="button" title="Önceki Adım (←)" aria-label="Önceki Adım">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="btn-play" class="icon-btn play-btn" type="button" title="Duraklat (Boşluk)" aria-label="Oynat veya Duraklat">
+          <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M7 5v14l11-7z"/></svg>
+          <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+        </button>
+        <button id="btn-next-step" class="icon-btn" type="button" title="Sonraki Adım (→)" aria-label="Sonraki Adım">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div class="scrubber-wrap">
+        <div id="step-pips" class="step-pips" aria-hidden="false"></div>
+        <input id="scrubber" type="range" min="0" max="1000" value="0" aria-label="Animasyon zaman çizelgesi" />
+      </div>
+
+      <span id="time-readout" class="time-readout">0.0s / 11.5s</span>
+    </div>
+
+    <div class="dock-meta-row">
+      <div class="pill-group" role="group" aria-label="Oynatma Hızı">
+        <button type="button" class="speed-pill" data-speed="0.25">0.25×</button>
+        <button type="button" class="speed-pill" data-speed="0.5">0.5×</button>
+        <button type="button" class="speed-pill active" data-speed="1">1×</button>
+        <button type="button" class="speed-pill" data-speed="1.5">1.5×</button>
+        <button type="button" class="speed-pill" data-speed="2">2×</button>
+      </div>
+
+      <div id="camera-presets" class="pill-group" role="group" aria-label="Kamera Açıları"></div>
+
+      <div class="pill-group">
+        <button id="btn-guides" type="button" class="toggle-pill active">Yön Oku</button>
+        <button id="btn-loop" type="button" class="toggle-pill active">Döngü</button>
+        <button id="btn-swap-colors" type="button" class="toggle-pill">Renkleri Değiştir</button>
+        <button id="btn-palette" type="button" class="toggle-pill">Palet: Kehribar & Petrol</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="webgl-error" class="error-overlay hidden">
+    <h2>WebGL Başlatılamadı</h2>
+    <p id="webgl-error-msg">Tarayıcınız 3B WebGL çizimini desteklemiyor.</p>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -81,8 +81,30 @@ export interface BraceletProject {
   updatedAt: number;
   palette: ColorSwatch[];
   thumbnailDataUrl?: string;
+  repeatCount?: number;
   alpha?: AlphaPatternData;
   normal?: NormalPatternData;
+}
+
+export type NormalLoopClosureStrategy = 'bridge' | 'mirror';
+
+export interface NormalLoopAnalysis {
+  hasEvenRows: boolean;
+  isColorOrderMatched: boolean;
+  isSeamless: boolean;
+  cycleCount: number | null;
+  matchedStrandCount: number;
+  totalStrandCount: number;
+  mismatchedIndices: number[];
+  initialStrings: string[];
+  finalStrings: string[];
+}
+
+export interface NormalLoopClosureResult {
+  normal: NormalPatternData;
+  addedRows: number;
+  strategy: NormalLoopClosureStrategy;
+  isSeamless: boolean;
 }
 
 export interface PalettePreset {

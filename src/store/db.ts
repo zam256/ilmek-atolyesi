@@ -145,6 +145,12 @@ export async function importProjectJson(jsonText: string): Promise<BraceletProje
       ? candidate.title.trim()
       : 'İçe Aktarılan Şablon';
 
+  const rawRepeat = Number(candidate.repeatCount);
+  const repeatCount =
+    Number.isFinite(rawRepeat) && rawRepeat >= 1
+      ? Math.max(1, Math.min(12, Math.round(rawRepeat)))
+      : undefined;
+
   const project: BraceletProject = {
     id: createId('proj'),
     title,
@@ -154,6 +160,7 @@ export async function importProjectJson(jsonText: string): Promise<BraceletProje
     palette,
     thumbnailDataUrl:
       typeof candidate.thumbnailDataUrl === 'string' ? candidate.thumbnailDataUrl : undefined,
+    ...(repeatCount !== undefined ? { repeatCount } : {}),
   };
 
   if (isRecord(candidate.alpha)) {

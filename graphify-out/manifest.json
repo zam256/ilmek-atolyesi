@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1798437206.2890356,
-    "seen": 1798469020.234908,
-    "ast_hash": "6a4b1d8ee49c2a1a4bfc66da1c99446c",
+    "mtime": 1798476195.7864625,
+    "seen": 1798476257.5570903,
+    "ast_hash": "ed7508606a0a55ca7106dfbf1b943992",
     "semantic_hash": ""
   },
   "src/components/export/ExportStudio.tsx": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "src/components/layout/TopBar.tsx": {
-    "mtime": 1798437241.0015926,
-    "seen": 1798469020.234912,
-    "ast_hash": "50cc71b9226ca21490754355a0e45b35",
+    "mtime": 1798476195.6864645,
+    "seen": 1798476257.5570931,
+    "ast_hash": "cbd292a934b430c8da4c4b9a653bb4a7",
     "semantic_hash": ""
   },
   "src/components/library/LibraryTab.tsx": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "src/components/preview/PatternPreviewTab.tsx": {
-    "mtime": 1798475756.3056223,
-    "seen": 1798475769.2720087,
-    "ast_hash": "7b21057b63a88e60d0d5b4e86bc0e94c",
+    "mtime": 1798476243.943462,
+    "seen": 1798476257.557095,
+    "ast_hash": "758d495c97075c4de1b2b6cecf8d95f0",
     "semantic_hash": ""
   },
   "src/components/studio/LeftToolbar.tsx": {
@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "src/components/studio/RightInspector.tsx": {
-    "mtime": 1798475323.7840946,
-    "seen": 1798475437.9553561,
-    "ast_hash": "d9eadb3e9a34cd32181af040c8370cb3",
+    "mtime": 1798476195.8954606,
+    "seen": 1798476257.5570998,
+    "ast_hash": "e805bdf244c709e30f76d616640b4255",
     "semantic_hash": ""
   },
   "src/components/studio/StudioCanvas.tsx": {
@@ -192,15 +192,15 @@
     "semantic_hash": ""
   },
   "src/store/useProjectStore.ts": {
-    "mtime": 1798475407.583716,
-    "seen": 1798475437.955379,
-    "ast_hash": "e5aaa6b6880644dfa9f2f1bbaf83e99f",
+    "mtime": 1798476195.5874665,
+    "seen": 1798476257.5571218,
+    "ast_hash": "9c5a23b260a8963d1efb7866ca71257a",
     "semantic_hash": ""
   },
   "src/types/bracelet.ts": {
-    "mtime": 1798475203.1679962,
-    "seen": 1798475437.9553797,
-    "ast_hash": "330a9707720d81bdb09e41d6b174b6ec",
+    "mtime": 1798476195.4884682,
+    "seen": 1798476257.5571227,
+    "ast_hash": "5eee386667fdedbec8b5ca152f69f102",
     "semantic_hash": ""
   },
   "src/types/desktop.d.ts": {
@@ -285,6 +285,12 @@
     "mtime": 1798475203.5259905,
     "seen": 1798475437.9553719,
     "ast_hash": "abdab73db29f35ce88abf4653aeeabd2",
+    "semantic_hash": ""
+  },
+  "src/components/sizing/WristCalculatorTab.tsx": {
+    "mtime": 1798476243.8295522,
+    "seen": 1798476257.5570965,
+    "ast_hash": "e2900f17344f2dc4a0e1e42ee1e493e9",
     "semantic_hash": ""
   },
   "package-lock.json": {

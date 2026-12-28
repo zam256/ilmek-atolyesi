@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "src/components/preview/PatternPreviewTab.tsx": {
-    "mtime": 1798475323.9050925,
-    "seen": 1798475437.9553525,
-    "ast_hash": "e7213d99a43812285a47eb9122048c68",
+    "mtime": 1798475756.3056223,
+    "seen": 1798475769.2720087,
+    "ast_hash": "7b21057b63a88e60d0d5b4e86bc0e94c",
     "semantic_hash": ""
   },
   "src/components/studio/LeftToolbar.tsx": {

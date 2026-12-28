@@ -1,7 +1,7 @@
 # Graph Report - bileklik-sablon  (2026-12-28)
 
 ## Corpus Check
-- 45 files · ~82,744 words
+- 45 files · ~82,742 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 1, .desktop 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `320546e5`
+- Built from commit: `8ff58d60`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -53,8 +53,8 @@
 1. `useProjectStore` - 65 edges
 2. `computeNormalPattern()` - 35 edges
 3. `StudioCanvas` - 31 edges
-4. `getNormalRowKnotCount()` - 30 edges
-5. `getSwatchLetter()` - 30 edges
+4. `getSwatchLetter()` - 30 edges
+5. `getNormalRowKnotCount()` - 30 edges
 6. `PatternPreviewTab()` - 27 edges
 7. `renderAlphaGrid()` - 26 edges
 8. `renderNormalDiagram()` - 24 edges

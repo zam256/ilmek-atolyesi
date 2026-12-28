@@ -348,7 +348,7 @@ export interface ProjectStoreState {
   createNewProject: (
     patternType: PatternType,
     title?: string,
-    photo?: { alpha: AlphaPatternData; palette: ColorSwatch[] },
+    design?: Pick<BraceletProject, 'alpha' | 'normal' | 'palette'>,
   ) => Promise<BraceletProject>;
   duplicateProjectById: (id: string) => Promise<BraceletProject | undefined>;
   deleteProjectById: (id: string) => Promise<void>;
@@ -586,10 +586,10 @@ export const useProjectStore = create<ProjectStoreState>()(
           }
         },
 
-        createNewProject: async (patternType, title, photo) => {
+        createNewProject: async (patternType, title, design) => {
           await flushChanges();
           const presetPalette = getPaletteById('kehribar-petrol');
-          const palette = photo?.palette ?? (presetPalette
+          const palette = design?.palette ?? (presetPalette
             ? clonePaletteSwatches(presetPalette)
             : relabelPalette(cloneProject(get().project).palette));
           const now = Date.now();
@@ -602,9 +602,9 @@ export const useProjectStore = create<ProjectStoreState>()(
             createdAt: now,
             updatedAt: now,
             palette,
-            alpha: patternType === 'alpha' ? photo?.alpha ?? buildDefaultAlpha(palette) : undefined,
-            repeatCount: photo ? 1 : undefined,
-            normal: patternType === 'normal' ? buildDefaultNormal(palette) : undefined,
+            alpha: patternType === 'alpha' ? design?.alpha ?? buildDefaultAlpha(palette) : undefined,
+            repeatCount: design ? 1 : undefined,
+            normal: patternType === 'normal' ? design?.normal ?? buildDefaultNormal(palette) : undefined,
           };
           newProj.thumbnailDataUrl = buildThumbnailSafe(newProj);
           const saved = await dbSaveProject(newProj);
@@ -618,7 +618,7 @@ export const useProjectStore = create<ProjectStoreState>()(
             isDirty: false,
             saveStatus: 'saved',
             activeTab: 'studio',
-            ...(photo && { previewFullLength: false, alphaTool: 'pen' as const, mirrorH: false, mirrorV: false }),
+            ...(design && { previewFullLength: false, alphaTool: 'pen' as const, mirrorH: false, mirrorV: false }),
             errorMessage: null,
           });
           clearUndoHistory();

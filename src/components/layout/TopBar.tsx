@@ -7,6 +7,7 @@ import {
   Eye,
   FolderKanban,
   ImagePlus,
+  WandSparkles,
   Loader2,
   Moon,
   Palette,
@@ -18,7 +19,7 @@ import {
 import { useProjectStore } from '../../store/useProjectStore';
 import type { PatternType } from '../../types/bracelet';
 
-export type PrimaryWorkspaceId = 'studio' | 'preview' | 'sizing' | 'photo';
+export type PrimaryWorkspaceId = 'studio' | 'preview' | 'sizing' | 'photo' | 'generator';
 
 interface TopBarProps {
   /** Underlying workspace kept mounted while Kütüphane or Dışa Aktar overlay is open */
@@ -64,6 +65,14 @@ const WORKSPACE_TABS: Array<{
     shortcut: '6',
     tooltip: 'Fotoğraftan Alpha şablonu oluştur (Kısayol: 6)',
     icon: ImagePlus,
+  },
+  {
+    id: 'generator',
+    label: 'Desen Üret',
+    shortLabel: 'Üret',
+    shortcut: '7',
+    tooltip: 'Otomatik desen üretici (Kısayol: 7)',
+    icon: WandSparkles,
   },
 ];
 
@@ -133,6 +142,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
         ? 'Kayıt hatası — tekrar denemek için tıklayın'
         : 'Otomatik kaydedildi (şimdi kaydet)';
 
+  const creating = resolvedWorkspace === 'photo' || resolvedWorkspace === 'generator';
   const isLibraryOpen = activeTab === 'library';
   const isExportOpen = activeTab === 'export';
 
@@ -183,7 +193,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
             </svg>
           </div>
           <span
-            className="font-display hidden text-[14px] font-semibold tracking-tight 2xl:inline"
+            className="font-display hidden text-[14px] font-semibold tracking-tight min-[1700px]:inline"
             style={{ color: 'var(--text-bright)' }}
           >
             İlmek Atölyesi
@@ -199,7 +209,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
         {resolvedWorkspace === 'photo' && (
           <span className="truncate text-sm font-semibold text-[var(--amber-text)]">Yeni Alpha şablonu</span>
         )}
-        <div hidden={resolvedWorkspace === 'photo'} className="min-w-0 max-w-[240px] w-[164px] lg:w-[180px] xl:w-[232px]">
+        <div hidden={creating} className="min-w-0 max-w-[240px] w-[164px] lg:w-[180px] xl:w-[232px]">
           <input
             type="text"
             value={draftTitle}
@@ -226,7 +236,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
 
         {/* Crisp Alpha | Normal segmented pill switcher */}
         <div
-          className={`hidden shrink-0 items-center rounded-full border p-0.5 ${resolvedWorkspace === 'photo' ? '' : 'sm:flex'}`}
+          className={`hidden shrink-0 items-center rounded-full border p-0.5 ${creating ? '' : 'sm:flex'}`}
           style={{
             backgroundColor: 'var(--bg-subtle)',
             borderColor: 'var(--border)',
@@ -300,7 +310,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
               onClick={() => setActiveTab(ws.id)}
               title={ws.tooltip}
               aria-current={isDirectActive ? 'page' : undefined}
-              className="focus-ring flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all lg:px-3"
+              className="focus-ring flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all xl:px-3"
               style={
                 isDirectActive
                   ? {
@@ -330,7 +340,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
               <span className="hidden xl:inline">{ws.label}</span>
               <span className="inline xl:hidden">{ws.shortLabel}</span>
               <kbd
-                className="font-mono-num hidden rounded-full px-1.5 text-[10px] leading-4 2xl:inline"
+                className="font-mono-num hidden rounded-full px-1.5 text-[10px] leading-4 min-[1700px]:inline"
                 style={{
                   backgroundColor: isDirectActive ? 'var(--elevated)' : 'var(--panel)',
                   color: 'var(--muted-soft)',
@@ -373,7 +383,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
             className="h-3.5 w-3.5 shrink-0"
             style={{ color: isLibraryOpen ? 'var(--amber-text)' : 'var(--muted)' }}
           />
-          <span className="hidden xl:inline">Kütüphane</span>
+          <span className="hidden 2xl:inline">Kütüphane</span>
         </button>
 
         {/* Dışa Aktar overlay trigger (5) */}
@@ -400,7 +410,7 @@ export function TopBar({ activeWorkspace }: TopBarProps) {
           }
         >
           <Download className="h-3.5 w-3.5 shrink-0" />
-          <span className="hidden xl:inline">Dışa Aktar</span>
+          <span className="hidden 2xl:inline">Dışa Aktar</span>
         </button>
 
         <span

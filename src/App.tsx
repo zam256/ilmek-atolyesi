@@ -3,6 +3,7 @@ import { Download, FolderKanban, Sparkles, X } from 'lucide-react';
 import { registerThumbnailGenerator, useProjectStore } from './store/useProjectStore';
 import { generateThumbnailDataUrl } from './core/canvasRenderer';
 import { TopBar, type PrimaryWorkspaceId } from './components/layout/TopBar';
+import { GeneratorTab } from './components/generator/GeneratorTab';
 import { PhotoTab } from './components/photo/PhotoTab';
 import { StudioTab } from './components/studio/StudioTab';
 import { PatternPreviewTab } from './components/preview/PatternPreviewTab';
@@ -29,6 +30,7 @@ const TAB_KEYS: Record<string, StudioTabId> = {
   '4': 'library',
   '5': 'export',
   '6': 'photo',
+  '7': 'generator',
 };
 
 interface WorkspaceOverlayDrawerProps {
@@ -59,6 +61,7 @@ function WorkspaceOverlayDrawer({
     : 'Yüksek çözünürlüklü PNG, vektörel SVG, animasyonlu GIF ve WebM üretin';
   const returnLabel = {
     photo: 'Fotoğrafa Dön',
+    generator: 'Desen Üreticiye Dön',
     preview: 'Tam Şablona Dön',
     sizing: 'Bilek & Kesime Dön',
     studio: 'Stüdyoya Dön',
@@ -376,6 +379,8 @@ export function App(): React.ReactElement {
         <div hidden={currentWorkspace !== 'photo'} className="h-full">
           <PhotoTab />
         </div>
+
+        {currentWorkspace === 'generator' && <GeneratorTab />}
 
         {isOverlayOpen && (
           <WorkspaceOverlayDrawer

@@ -23,7 +23,8 @@ import {
   renderNormalDiagram,
   type RenderNormalDiagramAnimatedOptions,
 } from '../../core/canvasRenderer';
-import { getContrastArrowColor } from '../../core/yarnShader';
+import { getContrastArrowColor, hexToRgb } from '../../core/yarnShader';
+import type { TilePaintAnimation } from '../../core/contracts';
 import type {
   AlphaComputation,
   AlphaHoverState,
@@ -211,17 +212,103 @@ function hitTestNormalPixelGrid(
   return bestHit;
 }
 
-function traceDiamondPath(
+interface PaintPulseRecord {
+  startedAt: number;
+  delayMs: number;
+  fromHex: string;
+  toHex: string;
+}
+
+const PAINT_ANIM_DURATION_MS = 380;
+const PAINT_COLOR_DURATION_MS = 190;
+const PAINT_RIPPLE_DURATION_MS = 340;
+
+function easeOutCubic(t: number): number {
+  const c = 1 - Math.max(0, Math.min(1, t));
+  return 1 - c * c * c;
+}
+
+function lerpHexColor(fromHex: string, toHex: string, t: number): string {
+  const clamped = Math.max(0, Math.min(1, t));
+  if (clamped <= 0) return fromHex;
+  if (clamped >= 1) return toHex;
+  const a = hexToRgb(fromHex);
+  const b = hexToRgb(toHex);
+  const r = Math.round(a.r + (b.r - a.r) * clamped);
+  const g = Math.round(a.g + (b.g - a.g) * clamped);
+  const bl = Math.round(a.b + (b.b - a.b) * clamped);
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${bl.toString(16).padStart(2, '0')}`;
+}
+
+/**
+ * Silky damped spring curve: gentle press-in -> soft bloom pop -> smooth settle.
+ */
+function evalPaintSpringScale(t: number): number {
+  if (t <= 0 || t >= 1) return 1;
+  if (t < 0.14) {
+    const p = t / 0.14;
+    return 1 - 0.075 * Math.sin(p * Math.PI * 0.5);
+  }
+  if (t < 0.46) {
+    const p = (t - 0.14) / 0.32;
+    return 0.925 + 0.195 * easeOutCubic(p);
+  }
+  const p = (t - 0.46) / 0.54;
+  return 1.12 - 0.12 * easeOutCubic(p);
+}
+
+function evalPaintPulse(pulse: PaintPulseRecord, now: number): TilePaintAnimation | null {
+  const elapsed = now - pulse.startedAt - pulse.delayMs;
+  if (elapsed < 0) {
+    return {
+      progress: 0,
+      scale: 1,
+      displayHex: pulse.fromHex,
+      rippleHex: pulse.toHex,
+      rippleAlpha: 0,
+      rippleScale: 0.92,
+    };
+  }
+  if (elapsed >= PAINT_ANIM_DURATION_MS) return null;
+
+  const progress = elapsed / PAINT_ANIM_DURATION_MS;
+  const colorT = easeOutCubic(Math.min(1, elapsed / PAINT_COLOR_DURATION_MS));
+  const rippleT = Math.min(1, elapsed / PAINT_RIPPLE_DURATION_MS);
+  const rippleEase = easeOutCubic(rippleT);
+
+  return {
+    progress,
+    scale: evalPaintSpringScale(progress),
+    displayHex: lerpHexColor(pulse.fromHex, pulse.toHex, colorT),
+    rippleHex: pulse.toHex,
+    rippleAlpha: 0.55 * (1 - rippleT) * (1 - rippleT),
+    rippleScale: 0.92 + 0.46 * rippleEase,
+  };
+}
+
+function traceRoundedDiamondPath(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
   radius: number,
+  cornerR = radius * 0.28,
 ): void {
+  const r = Math.max(0.5, Math.min(cornerR, radius * 0.42));
+  const topX = cx;
+  const topY = cy - radius;
+  const rightX = cx + radius;
+  const rightY = cy;
+  const botX = cx;
+  const botY = cy + radius;
+  const leftX = cx - radius;
+  const leftY = cy;
+
   ctx.beginPath();
-  ctx.moveTo(cx, cy - radius);
-  ctx.lineTo(cx + radius, cy);
-  ctx.lineTo(cx, cy + radius);
-  ctx.lineTo(cx - radius, cy);
+  ctx.moveTo((topX + leftX) * 0.5, (topY + leftY) * 0.5);
+  ctx.arcTo(topX, topY, rightX, rightY, r);
+  ctx.arcTo(rightX, rightY, botX, botY, r);
+  ctx.arcTo(botX, botY, leftX, leftY, r);
+  ctx.arcTo(leftX, leftY, topX, topY, r);
   ctx.closePath();
 }
 
@@ -238,6 +325,8 @@ function renderNormalPixelGrid(
     hoverStringCol: number | null;
     externalHoverString: number | null;
     cellScales: Map<string, number>;
+    paintAnimations: Map<string, TilePaintAnimation>;
+    activeBrushHex: string | null;
     targetGrid: string[][] | null;
     mismatches: Array<{ row: number; idx: number; expected: string; actual: string }>;
   },
@@ -245,8 +334,9 @@ function renderNormalPixelGrid(
   const metrics = getNormalPixelMetrics(comp.stringCount, comp.rows);
   const isDark = options.theme === 'dark';
   const R = metrics.halfDiag;
-  const inset = 1.2;
-  const tileR = R - inset;
+  const inset = 2.6;
+  const tileR = Math.max(8, R - inset);
+  const cornerR = tileR * 0.28;
 
   const paletteById = new Map<string, { hex: string; label: string }>();
   palette.forEach((sw, i) => {
@@ -349,40 +439,45 @@ function renderNormalPixelGrid(
     ctx.restore();
   }
 
-  // Soft backing silhouette behind tessellated diamond mesh
+  // Soft ambient tray silhouette behind rounded diamond lattice
   ctx.save();
   for (let r = 0; r < comp.rows; r += 1) {
     const rowKnots = comp.knots[r];
     if (!rowKnots) continue;
     for (let idx = 0; idx < rowKnots.length; idx += 1) {
       const { cx, cy } = getNormalDiamondCenter(metrics, r, idx);
-      traceDiamondPath(ctx, cx, cy + 2, R);
-      ctx.fillStyle = isDark ? 'rgba(12, 10, 8, 0.44)' : 'rgba(77, 42, 0, 0.14)';
+      traceRoundedDiamondPath(ctx, cx, cy + 2.4, tileR + 1.2, cornerR + 0.6);
+      ctx.fillStyle = isDark ? 'rgba(12, 10, 8, 0.48)' : 'rgba(77, 42, 0, 0.14)';
       ctx.fill();
     }
   }
   ctx.restore();
 
-  // Draw base diamonds first, then hovered/popped diamonds on top so hover rims never clip
-  const drawQueue: Array<{ r: number; idx: number; pop: number; isHovered: boolean }> = [];
+  // Draw resting rounded diamonds first, hovered/animating diamonds on top so glows never clip
+  const drawQueue: Array<{
+    r: number;
+    idx: number;
+    pop: number;
+    isHovered: boolean;
+    anim?: TilePaintAnimation;
+    priority: number;
+  }> = [];
   for (let r = 0; r < comp.rows; r += 1) {
     const rowKnots = comp.knots[r];
     if (!rowKnots) continue;
     for (let idx = 0; idx < rowKnots.length; idx += 1) {
-      const pop = options.cellScales.get(`${r}:${idx}`) ?? 0;
+      const key = `${r}:${idx}`;
+      const pop = options.cellScales.get(key) ?? 0;
       const isHovered = options.hoverCell?.row === r && options.hoverCell?.idx === idx;
-      drawQueue.push({ r, idx, pop, isHovered });
+      const anim = options.paintAnimations.get(key);
+      const priority = anim ? 2 + (1 - anim.progress) : isHovered || pop > 0.02 ? 1 + pop : 0;
+      drawQueue.push({ r, idx, pop, isHovered, anim, priority });
     }
   }
-  drawQueue.sort((a, b) => {
-    const ah = a.isHovered || a.pop > 0.02 ? 1 : 0;
-    const bh = b.isHovered || b.pop > 0.02 ? 1 : 0;
-    if (ah !== bh) return ah - bh;
-    return a.pop - b.pop;
-  });
+  drawQueue.sort((a, b) => a.priority - b.priority);
 
   for (const item of drawQueue) {
-    const { r, idx, pop, isHovered } = item;
+    const { r, idx, pop, isHovered, anim } = item;
     const knot = comp.knots[r]?.[idx];
     if (!knot) continue;
     const { cx, cy } = getNormalDiamondCenter(metrics, r, idx);
@@ -392,10 +487,14 @@ function renderNormalPixelGrid(
       mm && options.targetGrid?.[r]?.[idx] ? options.targetGrid[r][idx] : null;
     const shownColorId = targetColorId ?? knot.winnerColorId;
     const shownSw = paletteById.get(shownColorId);
-    const hex = shownSw?.hex ?? knot.winnerHex;
+    const baseHex = shownSw?.hex ?? knot.winnerHex;
+    const hex = anim ? anim.displayHex : baseHex;
     const letter = shownSw?.label ?? '?';
 
-    const drawR = tileR * (1 + 0.075 * pop);
+    const drawScale = (1 + 0.08 * pop) * (anim ? anim.scale : 1);
+    const drawR = tileR * drawScale;
+    const drawCornerR = cornerR * drawScale;
+    const lift = pop * 1.6 + (anim ? Math.max(0, anim.scale - 1) * 14 : 0);
     const touchesExternal =
       options.externalHoverString !== null &&
       (knot.leftStringIndex === options.externalHoverString ||
@@ -403,24 +502,57 @@ function renderNormalPixelGrid(
 
     ctx.save();
     if (options.externalHoverString !== null && !touchesExternal) {
-      ctx.globalAlpha = 0.38;
+      ctx.globalAlpha = 0.36;
     }
 
-    // Main 45° rotated diamond tile
-    traceDiamondPath(ctx, cx, cy, drawR);
+    // Soft expanding diamond ripple halo on paint
+    if (anim && anim.rippleAlpha > 0.01) {
+      const rippleR = tileR * anim.rippleScale;
+      ctx.save();
+      traceRoundedDiamondPath(ctx, cx, cy, rippleR, cornerR * anim.rippleScale);
+      ctx.strokeStyle = anim.rippleHex;
+      ctx.globalAlpha = anim.rippleAlpha;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Soft contact shadow lifting gently on hover/pop
+    ctx.save();
+    traceRoundedDiamondPath(ctx, cx, cy + 1.8 + lift * 0.5, drawR, drawCornerR);
+    ctx.fillStyle = isDark
+      ? `rgba(10, 8, 6, ${(0.36 + pop * 0.14).toFixed(3)})`
+      : `rgba(58, 36, 16, ${(0.14 + pop * 0.09).toFixed(3)})`;
+    ctx.fill();
+    ctx.restore();
+
+    // Main soft rounded 45° baklava tile
+    traceRoundedDiamondPath(ctx, cx, cy, drawR, drawCornerR);
     ctx.fillStyle = hex;
     ctx.fill();
 
-    // Subtle woven diagonal facet sheen
-    const sheen = ctx.createLinearGradient(cx - drawR, cy - drawR, cx + drawR, cy + drawR);
-    sheen.addColorStop(0, 'rgba(253, 251, 244, 0.2)');
-    sheen.addColorStop(0.5, 'rgba(253, 251, 244, 0)');
-    sheen.addColorStop(1, 'rgba(31, 23, 16, 0.16)');
+    // Soft pillow cushion gradient (gentle top sheen + warm grounded bottom)
+    const sheen = ctx.createLinearGradient(cx, cy - drawR, cx, cy + drawR);
+    sheen.addColorStop(0, 'rgba(253, 251, 244, 0.24)');
+    sheen.addColorStop(0.42, 'rgba(253, 251, 244, 0.04)');
+    sheen.addColorStop(0.65, 'rgba(18, 13, 8, 0)');
+    sheen.addColorStop(1, 'rgba(18, 13, 8, 0.22)');
     ctx.fillStyle = sheen;
     ctx.fill();
 
-    // Border
-    traceDiamondPath(ctx, cx, cy, drawR);
+    // Delicate inner upper-V specular highlight
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - drawR * 0.54, cy - drawR * 0.18);
+    ctx.quadraticCurveTo(cx, cy - drawR * 0.72, cx + drawR * 0.54, cy - drawR * 0.18);
+    ctx.strokeStyle = 'rgba(253, 251, 244, 0.24)';
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+
+    // Soft border (luminous brush/amber rim on hover)
+    traceRoundedDiamondPath(ctx, cx, cy, drawR, drawCornerR);
     if (mm) {
       ctx.save();
       ctx.setLineDash([4, 2.5]);
@@ -429,18 +561,21 @@ function renderNormalPixelGrid(
       ctx.stroke();
       ctx.restore();
     } else if (isHovered || pop > 0.05) {
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2.3;
+      ctx.strokeStyle = options.activeBrushHex || accent;
+      ctx.lineWidth = 2.2;
+      ctx.shadowColor = options.activeBrushHex || accent;
+      ctx.shadowBlur = 9 * Math.max(pop, isHovered ? 0.7 : 0);
       ctx.stroke();
+      ctx.shadowBlur = 0;
     } else if (touchesExternal) {
       ctx.strokeStyle = petrol;
       ctx.lineWidth = 2.2;
       ctx.stroke();
     } else {
       ctx.strokeStyle = isDark
-        ? 'rgba(246, 235, 203, 0.18)'
-        : 'rgba(77, 42, 0, 0.2)';
-      ctx.lineWidth = 1.15;
+        ? 'rgba(246, 235, 203, 0.16)'
+        : 'rgba(58, 36, 16, 0.2)';
+      ctx.lineWidth = 1;
       ctx.stroke();
     }
 
@@ -522,6 +657,7 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
     const showGrid = useProjectStore((s) => s.showGrid);
     const realisticView = useProjectStore((s) => s.realisticView);
     const alphaDiagramStyle = useProjectStore((s) => s.alphaDiagramStyle);
+    const activeColorId = useProjectStore((s) => s.activeColorId);
 
     const paintAlphaCell = useProjectStore((s) => s.paintAlphaCell);
     const floodFillAlphaCell = useProjectStore((s) => s.floodFillAlphaCell);
@@ -570,6 +706,7 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
       showGrid,
       realisticView,
       alphaDiagramStyle,
+      activeColorId,
     });
     stateRef.current = {
       project,
@@ -588,6 +725,7 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
       showGrid,
       realisticView,
       alphaDiagramStyle,
+      activeColorId,
     };
 
     const viewportRef = useRef({ w: 800, h: 600, dpr: 1 });
@@ -602,6 +740,8 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
     const normalPixelScalesRef = useRef<Map<string, number>>(new Map());
     const stringWeightsRef = useRef<Float32Array>(new Float32Array(0));
     const knotScalesRef = useRef<Map<string, number>>(new Map());
+    const paintPulsesRef = useRef<Map<string, PaintPulseRecord>>(new Map());
+    const activePaintAnimsRef = useRef<Map<string, TilePaintAnimation>>(new Map());
     const lastMetricsNormalRef = useRef<NormalLayoutMetrics | null>(null);
     const lastMetricsNormalPixelRef = useRef<NormalPixelMetrics | null>(null);
     const lastMetricsAlphaRef = useRef<ReturnType<typeof getAlphaLayoutMetrics> | null>(null);
@@ -833,9 +973,29 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
           }
         }
 
+        // Evaluate silky 60 FPS paint pulse animations (zero React re-renders)
+        const pulseMap = paintPulsesRef.current;
+        const activeAnims = activePaintAnimsRef.current;
+        activeAnims.clear();
+        if (pulseMap.size > 0) {
+          for (const [key, pulse] of pulseMap.entries()) {
+            const evaluated = evalPaintPulse(pulse, now);
+            if (!evaluated) {
+              pulseMap.delete(key);
+              dirtyRef.current = true;
+            } else {
+              activeAnims.set(key, evaluated);
+              animating = true;
+            }
+          }
+        }
+
         // Only draw if dirty or animating
         if (dirtyRef.current || animating) {
           dirtyRef.current = false;
+
+          const activeBrushHex =
+            s.project.palette.find((sw) => sw.id === s.activeColorId)?.hex ?? null;
 
           ctx.setTransform(vp.dpr, 0, 0, vp.dpr, 0, 0);
           ctx.clearRect(0, 0, vp.w, vp.h);
@@ -866,6 +1026,8 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
                 hoverStringCol: pxHover?.kind === 'start-string' ? pxHover.col : null,
                 externalHoverString: externalHoverStringRef.current,
                 cellScales: normalPixelScalesRef.current,
+                paintAnimations: activeAnims,
+                activeBrushHex,
                 targetGrid: validDraft,
                 mismatches: validDraft ? s.normalMismatches : [],
               });
@@ -919,6 +1081,8 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
               hoverState: alphaHover,
               weftWeights: alphaWeftWeightsRef.current,
               knotScales: alphaKnotScalesRef.current,
+              paintAnimations: activeAnims,
+              activeBrushHex,
               hoveredWarpCol: alphaHover?.kind === 'warp' ? alphaHover.col : null,
               mirrorH: s.mirrorH,
               mirrorV: s.mirrorV,
@@ -1234,6 +1398,48 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
             }
           }
         } else if (s.normalPixelTool === 'pen') {
+          const brushHex =
+            s.project.palette.find((sw) => sw.id === s.activeColorId)?.hex ?? '#F2A900';
+          const now = performance.now();
+          const rowCount = s.project.normal.rows;
+          const stringCount = s.project.normal.stringCount;
+          const targets: Array<[number, number]> = [[hit.row, hit.idx]];
+          if (s.mirrorH) {
+            const count =
+              hit.row % 2 === 0
+                ? Math.floor(stringCount / 2)
+                : Math.floor((stringCount - 1) / 2);
+            const mIdx = count - 1 - hit.idx;
+            if (mIdx >= 0 && mIdx < count) targets.push([hit.row, mIdx]);
+          }
+          if (s.mirrorV) {
+            const mRow = rowCount - 1 - hit.row;
+            if (mRow >= 0 && mRow < rowCount) {
+              const count =
+                mRow % 2 === 0
+                  ? Math.floor(stringCount / 2)
+                  : Math.floor((stringCount - 1) / 2);
+              if (hit.idx < count) targets.push([mRow, hit.idx]);
+              if (s.mirrorH) {
+                const mIdx = count - 1 - hit.idx;
+                if (mIdx >= 0 && mIdx < count) targets.push([mRow, mIdx]);
+              }
+            }
+          }
+          const seen = new Set<string>();
+          for (const [tr, ti] of targets) {
+            const tk = `${tr}:${ti}`;
+            if (seen.has(tk)) continue;
+            seen.add(tk);
+            const prevHex = s.normalComp.knots[tr]?.[ti]?.winnerHex ?? brushHex;
+            paintPulsesRef.current.set(tk, {
+              startedAt: now,
+              delayMs: 0,
+              fromHex: activePaintAnimsRef.current.get(tk)?.displayHex ?? prevHex,
+              toHex: brushHex,
+            });
+          }
+          scheduleFrame();
           paintNormalPixel(hit.row, hit.idx);
         }
       }
@@ -1294,8 +1500,78 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
       pointerRef.current.lastPaintKey = key;
 
       if (s.alphaTool === 'pen' || s.alphaTool === 'eraser') {
+        const targetColorId =
+          s.alphaTool === 'eraser' ? s.project.alpha.baseColorId : s.activeColorId;
+        const toHex =
+          s.project.palette.find((sw) => sw.id === targetColorId)?.hex ?? '#F2A900';
+        const now = performance.now();
+        const rows = s.project.alpha.rows;
+        const cols = s.project.alpha.cols;
+        const targets: Array<[number, number]> = [[cellHit.row, cellHit.col]];
+        if (s.mirrorH) targets.push([cellHit.row, cols - 1 - cellHit.col]);
+        if (s.mirrorV) targets.push([rows - 1 - cellHit.row, cellHit.col]);
+        if (s.mirrorH && s.mirrorV) {
+          targets.push([rows - 1 - cellHit.row, cols - 1 - cellHit.col]);
+        }
+        const seen = new Set<string>();
+        for (const [tr, tc] of targets) {
+          if (tr < 0 || tr >= rows || tc < 0 || tc >= cols) continue;
+          const tk = `${tr}:${tc}`;
+          if (seen.has(tk)) continue;
+          seen.add(tk);
+          const prevColorId = s.project.alpha.grid[tr]?.[tc];
+          const prevHex =
+            s.project.palette.find((sw) => sw.id === prevColorId)?.hex ?? toHex;
+          paintPulsesRef.current.set(tk, {
+            startedAt: now,
+            delayMs: 0,
+            fromHex: activePaintAnimsRef.current.get(tk)?.displayHex ?? prevHex,
+            toHex,
+          });
+        }
+        scheduleFrame();
         paintAlphaCell(cellHit.row, cellHit.col);
       } else if (s.alphaTool === 'fill' && !isDrag) {
+        const grid = s.project.alpha.grid;
+        const rows = grid.length;
+        const cols = grid[0]?.length ?? 0;
+        const targetOld = grid[cellHit.row]?.[cellHit.col];
+        const newColorId = s.activeColorId;
+        if (targetOld && targetOld !== newColorId) {
+          const fromHex =
+            s.project.palette.find((sw) => sw.id === targetOld)?.hex ?? '#201C18';
+          const toHex =
+            s.project.palette.find((sw) => sw.id === newColorId)?.hex ?? '#F2A900';
+          const now = performance.now();
+          const visited = new Set<string>();
+          const queue: Array<[number, number]> = [[cellHit.row, cellHit.col]];
+          visited.add(`${cellHit.row}:${cellHit.col}`);
+          while (queue.length > 0) {
+            const [r, c] = queue.shift()!;
+            const dist = Math.abs(r - cellHit.row) + Math.abs(c - cellHit.col);
+            paintPulsesRef.current.set(`${r}:${c}`, {
+              startedAt: now,
+              delayMs: Math.min(240, dist * 18),
+              fromHex,
+              toHex,
+            });
+            const dirs: Array<[number, number]> = [
+              [r - 1, c],
+              [r + 1, c],
+              [r, c - 1],
+              [r, c + 1],
+            ];
+            for (const [nr, nc] of dirs) {
+              if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+              const nk = `${nr}:${nc}`;
+              if (visited.has(nk)) continue;
+              if (grid[nr]?.[nc] !== targetOld) continue;
+              visited.add(nk);
+              queue.push([nr, nc]);
+            }
+          }
+          scheduleFrame();
+        }
         floodFillAlphaCell(cellHit.row, cellHit.col);
       } else if (s.alphaTool === 'eyedropper' && !isDrag) {
         const picked = s.project.alpha.grid[cellHit.row]?.[cellHit.col];

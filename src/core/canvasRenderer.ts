@@ -1087,6 +1087,24 @@ export function getAlphaLayoutMetrics(
   };
 }
 
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  const radius = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
 function renderAlphaPixelGrid(
   ctx: CanvasRenderingContext2D,
   activeComputation: AlphaComputation,
@@ -1098,88 +1116,69 @@ function renderAlphaPixelGrid(
   const totalRows = activeComputation.rows;
   const showRowNumbers = options.showRowNumbers !== false;
   const labelMap = buildPaletteLabelMap(palette);
+  const isDark =
+    options.background === 'obsidian'
+      ? true
+      : options.background === 'parchment'
+        ? false
+        : options.theme === 'dark';
 
   const hoverRow = options.hoverCell?.row ?? (options.hoverState?.kind === 'cell' ? options.hoverState.row : -1);
   const hoverCol = options.hoverCell?.col ?? (options.hoverState?.kind === 'cell' ? options.hoverState.col : -1);
 
+  // Subtle recessed warm tray behind cushioned Alpha tiles
+  ctx.save();
+  const trayPad = 6;
+  drawRoundedRect(
+    ctx,
+    metrics.gridLeft - trayPad,
+    metrics.gridTop - trayPad,
+    metrics.gridW + trayPad * 2,
+    metrics.gridH + trayPad * 2,
+    13,
+  );
+  ctx.fillStyle = isDark ? 'rgba(18, 14, 11, 0.88)' : 'rgba(233, 222, 196, 0.72)';
+  ctx.fill();
+  ctx.strokeStyle = isDark ? 'rgba(246, 235, 203, 0.08)' : 'rgba(77, 42, 0, 0.14)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+
+  // Column numbers ruler
   if (showRowNumbers) {
-    ctx.fillStyle = tokens.muted;
     ctx.font = `600 10.5px "JetBrains Mono", ui-monospace, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (let c = 0; c < activeComputation.cols; c += 1) {
       const cx = metrics.gridLeft + (c + 0.5) * metrics.cellW;
       ctx.fillStyle = c === hoverCol ? tokens.accent : tokens.muted;
-      ctx.fillText(String(c + 1), cx, metrics.gridTop - 16);
+      ctx.fillText(String(c + 1), cx, metrics.gridTop - 19);
     }
   }
 
-  const revealRow = options.revealUpToRow;
-  const revealKnot = options.revealUpToKnot;
-
+  // Row soft wash behind rulers + row numbers + zig-zag direction arrows
   for (let r = 0; r < totalRows; r += 1) {
-    const srcRow = activeComputation.cells[r];
-    if (!srcRow) continue;
-    const direction: 'R' | 'L' = r % 2 === 0 ? 'R' : 'L';
     const y = metrics.gridTop + r * metrics.cellH;
+    const midY = y + metrics.cellH * 0.5;
+    const direction: 'R' | 'L' = r % 2 === 0 ? 'R' : 'L';
 
     if (r === hoverRow) {
       ctx.save();
+      drawRoundedRect(ctx, metrics.gridLeft - 38, y + 1, metrics.gridW + 76, metrics.cellH - 2, 8);
       ctx.fillStyle = tokens.accentSoft;
-      ctx.fillRect(metrics.gridLeft - 38, y, metrics.gridW + 76, metrics.cellH);
+      ctx.globalAlpha = 0.6;
+      ctx.fill();
       ctx.restore();
     }
 
-    for (let c = 0; c < activeComputation.cols; c += 1) {
-      const cell = srcRow[c];
-      if (!cell) continue;
-      const x = metrics.gridLeft + c * metrics.cellW;
-
-      if (!isAlphaCellRevealed(r, c, revealRow, revealKnot, options.revealZigZag)) {
-        ctx.fillStyle = tokens.bgSubtle;
-        ctx.fillRect(x, y, metrics.cellW, metrics.cellH);
-        continue;
-      }
-
-      if (options.realistic) {
-        drawRealisticAlphaKnot(ctx, {
-          x,
-          y,
-          width: metrics.cellW,
-          height: metrics.cellH,
-          hex: cell.hex,
-          direction,
-          seed: r * 41 + c * 13 + 3,
-          showTexture: true,
-        });
-      } else {
-        ctx.fillStyle = cell.hex;
-        ctx.fillRect(x, y, metrics.cellW, metrics.cellH);
-      }
-
-      if (options.showLegendLetters && metrics.cellW >= 18 && metrics.cellH >= 18) {
-        const letter = labelMap.get(cell.colorId) ?? '';
-        if (letter) {
-          ctx.fillStyle = getContrastArrowColor(cell.hex);
-          ctx.font = `700 ${Math.max(8, Math.min(12, metrics.cellW * 0.42))}px "Space Grotesk", system-ui, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(letter, x + metrics.cellW * 0.5, y + metrics.cellH * 0.52);
-        }
-      }
-    }
-
-    const midY = y + metrics.cellH * 0.5;
     if (showRowNumbers) {
       ctx.font = `600 10.5px "JetBrains Mono", ui-monospace, monospace`;
       ctx.textBaseline = 'middle';
       ctx.fillStyle = r === hoverRow ? tokens.accent : tokens.muted;
-
       ctx.textAlign = 'right';
-      ctx.fillText(String(r + 1), metrics.gridLeft - 24, midY);
-
+      ctx.fillText(String(r + 1), metrics.gridLeft - 27, midY);
       ctx.textAlign = 'left';
-      ctx.fillText(String(r + 1), metrics.gridLeft + metrics.gridW + 24, midY);
+      ctx.fillText(String(r + 1), metrics.gridLeft + metrics.gridW + 27, midY);
     }
 
     if (options.showArrows) {
@@ -1191,61 +1190,232 @@ function renderAlphaPixelGrid(
       ctx.fillStyle = activeArrow ? tokens.accent : tokens.petrol;
       ctx.globalAlpha = activeArrow ? 1 : 0.85;
       const arrowGlyph = direction === 'R' ? '→' : '←';
-      ctx.fillText(arrowGlyph, metrics.gridLeft - 11, midY);
-      ctx.fillText(arrowGlyph, metrics.gridLeft + metrics.gridW + 11, midY);
+      ctx.fillText(arrowGlyph, metrics.gridLeft - 14, midY);
+      ctx.fillText(arrowGlyph, metrics.gridLeft + metrics.gridW + 14, midY);
       ctx.restore();
     }
   }
 
+  // Subtle column wash line when hovering
   if (hoverCol >= 0 && hoverCol < activeComputation.cols) {
     ctx.save();
-    ctx.strokeStyle = tokens.petrol;
-    ctx.globalAlpha = 0.5;
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(
+    drawRoundedRect(
+      ctx,
       metrics.gridLeft + hoverCol * metrics.cellW + 0.5,
-      metrics.gridTop + 0.5,
+      metrics.gridTop - 4,
       metrics.cellW - 1,
-      metrics.gridH - 1,
+      metrics.gridH + 8,
+      8,
     );
+    ctx.strokeStyle = tokens.petrol;
+    ctx.globalAlpha = 0.3;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
     ctx.restore();
   }
 
+  // Draw cushioned rounded Alpha tiles (resting tiles first, hovered/animating tiles on top)
+  const revealRow = options.revealUpToRow;
+  const revealKnot = options.revealUpToKnot;
+  const gap = Math.max(2, Math.min(3.4, Math.min(metrics.cellW, metrics.cellH) * 0.095));
+  const baseTileW = Math.max(4, metrics.cellW - gap);
+  const baseTileH = Math.max(4, metrics.cellH - gap);
+  const baseRadius = Math.max(4, Math.min(8, Math.min(baseTileW, baseTileH) * 0.26));
+
+  interface TileQueueItem {
+    r: number;
+    c: number;
+    cx: number;
+    cy: number;
+    hex: string;
+    colorId: string;
+    direction: 'R' | 'L';
+    isHovered: boolean;
+    hoverPop: number;
+    anim?: import('./contracts').TilePaintAnimation;
+    priority: number;
+  }
+
+  const queue: TileQueueItem[] = [];
+
+  for (let r = 0; r < totalRows; r += 1) {
+    const srcRow = activeComputation.cells[r];
+    if (!srcRow) continue;
+    const direction: 'R' | 'L' = r % 2 === 0 ? 'R' : 'L';
+    const cy = metrics.gridTop + (r + 0.5) * metrics.cellH;
+
+    for (let c = 0; c < activeComputation.cols; c += 1) {
+      const cell = srcRow[c];
+      if (!cell) continue;
+      const cx = metrics.gridLeft + (c + 0.5) * metrics.cellW;
+
+      if (!isAlphaCellRevealed(r, c, revealRow, revealKnot, options.revealZigZag)) {
+        drawRoundedRect(ctx, cx - baseTileW * 0.5, cy - baseTileH * 0.5, baseTileW, baseTileH, baseRadius);
+        ctx.fillStyle = tokens.bgSubtle;
+        ctx.globalAlpha = 0.5;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        continue;
+      }
+
+      const key = `${r}:${c}`;
+      const anim = options.paintAnimations?.get(key);
+      const isHovered = r === hoverRow && c === hoverCol;
+      const hoverPop = options.knotScales?.get(key) ?? (isHovered ? 1 : 0);
+      const priority = anim ? 2 + (1 - anim.progress) : isHovered || hoverPop > 0.02 ? 1 + hoverPop : 0;
+
+      queue.push({
+        r,
+        c,
+        cx,
+        cy,
+        hex: cell.hex,
+        colorId: cell.colorId,
+        direction,
+        isHovered,
+        hoverPop,
+        anim,
+        priority,
+      });
+    }
+  }
+
+  queue.sort((a, b) => a.priority - b.priority);
+
+  for (const item of queue) {
+    const { r, c, cx, cy, direction, isHovered, hoverPop, anim } = item;
+    const scale = (1 + 0.075 * hoverPop) * (anim ? anim.scale : 1);
+    const tileW = baseTileW * scale;
+    const tileH = baseTileH * scale;
+    const tx = cx - tileW * 0.5;
+    const ty = cy - tileH * 0.5;
+    const radius = Math.max(4, baseRadius * scale);
+    const fillHex = anim ? anim.displayHex : item.hex;
+    const lift = hoverPop * 1.4 + (anim ? Math.max(0, anim.scale - 1) * 12 : 0);
+
+    ctx.save();
+
+    // Soft expanding ripple ring when painted
+    if (anim && anim.rippleAlpha > 0.01) {
+      const rw = baseTileW * anim.rippleScale;
+      const rh = baseTileH * anim.rippleScale;
+      const rr = Math.max(5, baseRadius * anim.rippleScale);
+      ctx.save();
+      drawRoundedRect(ctx, cx - rw * 0.5, cy - rh * 0.5, rw, rh, rr);
+      ctx.strokeStyle = anim.rippleHex;
+      ctx.globalAlpha = anim.rippleAlpha;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Soft tactile contact shadow beneath tile
+    ctx.save();
+    drawRoundedRect(ctx, tx, ty + 1.5 + lift * 0.45, tileW, tileH, radius);
+    ctx.fillStyle = isDark
+      ? `rgba(10, 8, 6, ${(0.34 + hoverPop * 0.14).toFixed(3)})`
+      : `rgba(58, 36, 16, ${(0.13 + hoverPop * 0.09).toFixed(3)})`;
+    ctx.fill();
+    ctx.restore();
+
+    if (options.realistic) {
+      ctx.save();
+      drawRoundedRect(ctx, tx, ty, tileW, tileH, radius);
+      ctx.clip();
+      drawRealisticAlphaKnot(ctx, {
+        x: tx,
+        y: ty,
+        width: tileW,
+        height: tileH,
+        hex: fillHex,
+        direction,
+        seed: r * 41 + c * 13 + 3,
+        showTexture: true,
+      });
+      ctx.restore();
+    } else {
+      // Base tile color
+      drawRoundedRect(ctx, tx, ty, tileW, tileH, radius);
+      ctx.fillStyle = fillHex;
+      ctx.fill();
+
+      // Soft pillow cushion gradient (gentle top sheen + grounded bottom tone)
+      const cushion = ctx.createLinearGradient(tx, ty, tx, ty + tileH);
+      cushion.addColorStop(0, 'rgba(253, 251, 244, 0.2)');
+      cushion.addColorStop(0.42, 'rgba(253, 251, 244, 0.03)');
+      cushion.addColorStop(0.65, 'rgba(18, 13, 8, 0)');
+      cushion.addColorStop(1, 'rgba(18, 13, 8, 0.2)');
+      ctx.fillStyle = cushion;
+      ctx.fill();
+
+      // Subtle inner top specular rim
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(tx + radius * 0.85, ty + 1.2);
+      ctx.lineTo(tx + tileW - radius * 0.85, ty + 1.2);
+      ctx.strokeStyle = 'rgba(253, 251, 244, 0.24)';
+      ctx.lineWidth = 1.1;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Soft outer border (luminous brush/amber rim on hover)
+    drawRoundedRect(ctx, tx, ty, tileW, tileH, radius);
+    if (isHovered || hoverPop > 0.08) {
+      ctx.strokeStyle = options.activeBrushHex || tokens.accent;
+      ctx.lineWidth = 2.1;
+      ctx.shadowColor = options.activeBrushHex || tokens.accent;
+      ctx.shadowBlur = 8 * Math.max(hoverPop, isHovered ? 0.7 : 0);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.strokeStyle = isDark
+        ? 'rgba(246, 235, 203, 0.14)'
+        : 'rgba(58, 36, 16, 0.2)';
+      ctx.lineWidth = 0.95;
+      ctx.stroke();
+    }
+
+    // Subtle centered swatch letter
+    if (options.showLegendLetters && metrics.cellW >= 18 && metrics.cellH >= 18) {
+      const letter = labelMap.get(item.colorId) ?? '';
+      if (letter) {
+        ctx.fillStyle = getContrastArrowColor(fillHex);
+        ctx.globalAlpha = 0.76;
+        ctx.font = `700 ${Math.max(8, Math.min(11.5, metrics.cellW * 0.38))}px "Space Grotesk", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(letter, cx, cy + 0.5);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // Whisper-soft 5-cell counting guide lines (never cluttering individual tiles)
   if (options.showGrid) {
     ctx.save();
-    ctx.strokeStyle = tokens.gridBorder;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let c = 0; c <= activeComputation.cols; c += 1) {
-      const x = metrics.gridLeft + c * metrics.cellW;
-      ctx.moveTo(x, metrics.gridTop);
-      ctx.lineTo(x, metrics.gridTop + metrics.gridH);
-    }
-    for (let r = 0; r <= totalRows; r += 1) {
-      const y = metrics.gridTop + r * metrics.cellH;
-      ctx.moveTo(metrics.gridLeft, y);
-      ctx.lineTo(metrics.gridLeft + metrics.gridW, y);
-    }
-    ctx.stroke();
-
     ctx.strokeStyle = tokens.accent;
-    ctx.globalAlpha = 0.25;
-    ctx.lineWidth = 1.2;
+    ctx.globalAlpha = isDark ? 0.22 : 0.26;
+    ctx.lineWidth = 1.15;
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
     for (let c = 5; c < activeComputation.cols; c += 5) {
       const x = metrics.gridLeft + c * metrics.cellW;
-      ctx.moveTo(x, metrics.gridTop);
-      ctx.lineTo(x, metrics.gridTop + metrics.gridH);
+      ctx.moveTo(x, metrics.gridTop - 2);
+      ctx.lineTo(x, metrics.gridTop + metrics.gridH + 2);
     }
     for (let r = 5; r < totalRows; r += 5) {
       const y = metrics.gridTop + r * metrics.cellH;
-      ctx.moveTo(metrics.gridLeft, y);
-      ctx.lineTo(metrics.gridLeft + metrics.gridW, y);
+      ctx.moveTo(metrics.gridLeft - 2, y);
+      ctx.lineTo(metrics.gridLeft + metrics.gridW + 2, y);
     }
     ctx.stroke();
     ctx.restore();
   }
 
+  // Mirror symmetry guide lines
   if (options.mirrorH) {
     const midX = metrics.gridLeft + metrics.gridW * 0.5;
     ctx.save();
@@ -1253,8 +1423,8 @@ function renderAlphaPixelGrid(
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
-    ctx.moveTo(midX, metrics.gridTop - 6);
-    ctx.lineTo(midX, metrics.gridTop + metrics.gridH + 6);
+    ctx.moveTo(midX, metrics.gridTop - 8);
+    ctx.lineTo(midX, metrics.gridTop + metrics.gridH + 8);
     ctx.stroke();
     ctx.restore();
   }
@@ -1266,28 +1436,11 @@ function renderAlphaPixelGrid(
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
     ctx.beginPath();
-    ctx.moveTo(metrics.gridLeft - 6, midY);
-    ctx.lineTo(metrics.gridLeft + metrics.gridW + 6, midY);
+    ctx.moveTo(metrics.gridLeft - 8, midY);
+    ctx.lineTo(metrics.gridLeft + metrics.gridW + 8, midY);
     ctx.stroke();
     ctx.restore();
   }
-
-  if (hoverRow >= 0 && hoverRow < totalRows && hoverCol >= 0 && hoverCol < activeComputation.cols) {
-    const hx = metrics.gridLeft + hoverCol * metrics.cellW;
-    const hy = metrics.gridTop + hoverRow * metrics.cellH;
-    ctx.save();
-    ctx.strokeStyle = tokens.accent;
-    ctx.lineWidth = 2.4;
-    ctx.strokeRect(hx + 1, hy + 1, metrics.cellW - 2, metrics.cellH - 2);
-    ctx.restore();
-  }
-
-  ctx.save();
-  ctx.strokeStyle = tokens.muted;
-  ctx.globalAlpha = 0.45;
-  ctx.lineWidth = 1.4;
-  ctx.strokeRect(metrics.gridLeft, metrics.gridTop, metrics.gridW, metrics.gridH);
-  ctx.restore();
 
   return metrics;
 }

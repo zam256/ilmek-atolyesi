@@ -157,6 +157,21 @@ export interface AlphaLayoutOptions {
   padBottom?: number;
 }
 
+export interface TilePaintAnimation {
+  /** Progress 0..1 of the overall animation (after delay) */
+  progress: number;
+  /** Smoothed spring scale multiplier (e.g., 0.93 -> 1.12 -> 1.0) */
+  scale: number;
+  /** Interpolated display hex transitioning smoothly from oldHex -> newHex */
+  displayHex: string;
+  /** Target painted hex for the expanding soft halo ripple */
+  rippleHex: string;
+  /** 0..1 expanding halo intensity (fades cleanly to 0) */
+  rippleAlpha: number;
+  /** Expanding halo radius multiplier (e.g., 0.90 -> 1.38) */
+  rippleScale: number;
+}
+
 export interface RenderAlphaGridOptions extends AlphaLayoutOptions {
   theme: ThemeMode;
   showGrid: boolean;
@@ -167,6 +182,8 @@ export interface RenderAlphaGridOptions extends AlphaLayoutOptions {
   hoverState?: AlphaHoverState;
   weftWeights?: Map<string, number>;
   knotScales?: Map<string, number>;
+  paintAnimations?: Map<string, TilePaintAnimation>;
+  activeBrushHex?: string | null;
   hoveredWarpCol?: number | null;
   mirrorH?: boolean;
   mirrorV?: boolean;

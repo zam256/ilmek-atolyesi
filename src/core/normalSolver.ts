@@ -20,6 +20,18 @@ export interface NormalAutoSolveResult extends NormalSolveResult {
   initialStrings: string[];
 }
 
+export interface NormalSolveOptions {
+  preferSeamlessLoop?: boolean;
+}
+
+export interface NormalLoopOptimizationResult {
+  normal: NormalPatternData;
+  improved: boolean;
+  isSeamless: boolean;
+  matchedBefore: number;
+  matchedAfter: number;
+}
+
 interface KnotOption {
   type: NormalKnotType;
   winnerIsLeft: boolean;
@@ -48,9 +60,11 @@ const DIVERSITY_BONUS = 15;
 const SIMPLE_KNOT_BONUS = 1;
 const STRONG_SIMPLE_BONUS = 100;
 const CHEVRON_FLOW_BONUS = 0.2;
+const LOOP_CLOSING_BONUS = 240;
 
 const MAX_AUTO_SOLVE_EVALS = 160;
 const MAX_REPAIR_EVALS = 16;
+const MAX_LOOP_REPAIR_EVALS = 48;
 
 type SolverStrategy = 'spec' | 'simple-first' | 'partner-aware';
 
@@ -190,6 +204,8 @@ function chooseBestKnot(
   totalRows: number,
   strategy: SolverStrategy,
   decidedNextRow: string[] | null,
+  startStrings: string[],
+  preferSeamlessLoop: boolean,
 ): KnotOption {
   const isLeftHalf = idx + 0.5 <= knotCount / 2;
   const nextRow = row + 1;
@@ -256,6 +272,16 @@ function chooseBestKnot(
     if ((isLeftHalf && opt.type === 'FK') || (!isLeftHalf && opt.type === 'BK')) {
       score += CHEVRON_FLOW_BONUS;
     }
+    if (preferSeamlessLoop) {
+      const outLeftColor = opt.swaps ? rightColor : leftColor;
+      const outRightColor = opt.swaps ? leftColor : rightColor;
+      if (findNextKnotForColumn(leftCol, nextRow, stringCount, totalRows) === null) {
+        if (outLeftColor === startStrings[leftCol]) score += LOOP_CLOSING_BONUS;
+      }
+      if (findNextKnotForColumn(rightCol, nextRow, stringCount, totalRows) === null) {
+        if (outRightColor === startStrings[rightCol]) score += LOOP_CLOSING_BONUS;
+      }
+    }
 
     if (score > bestScore) {
       bestScore = score;
@@ -295,6 +321,7 @@ function solveFromRow(
   fixedKnots: NormalKnotType[][] | null,
   fixedThroughRow: number,
   forcedFlip?: { row: number; idx: number },
+  preferSeamlessLoop = false,
 ): InternalSolveOutcome {
   const totalRows = targetGrid.length;
   const fallbackColor = findFirstUsedColor(targetGrid);
@@ -349,6 +376,8 @@ function solveFromRow(
           totalRows,
           strategy,
           decidedNextRow,
+          startStrings,
+          preferSeamlessLoop,
         );
         chosenType = best.type;
         swaps = best.swaps;
@@ -406,11 +435,111 @@ function solveFromRow(
   };
 }
 
+function countSimpleKnots(knots: NormalKnotType[][]): number {
+  let count = 0;
+  for (let r = 0; r < knots.length; r += 1) {
+    const row = knots[r];
+    if (!row) continue;
+    for (let i = 0; i < row.length; i += 1) {
+      if (row[i] === 'FK' || row[i] === 'BK') count += 1;
+    }
+  }
+  return count;
+}
+
+function evaluateKnotsPreservingColors(
+  initialStrings: string[],
+  knots: NormalKnotType[][],
+  expectedWinners: string[][],
+  stringCount: number,
+): { matchedCount: number; simpleKnotCount: number; valid: boolean } {
+  const totalRows = expectedWinners.length;
+  const current = initialStrings.slice();
+
+  for (let r = 0; r < totalRows; r += 1) {
+    const isEven = r % 2 === 0;
+    const knotCount = getNormalRowKnotCount(stringCount, r);
+    const row = knots[r] ?? [];
+    const expRow = expectedWinners[r] ?? [];
+    for (let idx = 0; idx < knotCount; idx += 1) {
+      const leftCol = isEven ? idx * 2 : idx * 2 + 1;
+      const rightCol = leftCol + 1;
+      const knotType: NormalKnotType = row[idx] ?? 'FK';
+      const winner = knotType === 'FK' || knotType === 'FBK' ? current[leftCol] : current[rightCol];
+      if (expRow[idx] && winner !== expRow[idx]) {
+        return { matchedCount: 0, simpleKnotCount: 0, valid: false };
+      }
+      if (knotType === 'FK' || knotType === 'BK') {
+        const tmp = current[leftCol];
+        current[leftCol] = current[rightCol];
+        current[rightCol] = tmp;
+      }
+    }
+  }
+
+  let matchedCount = 0;
+  for (let i = 0; i < stringCount; i += 1) {
+    if (current[i] === initialStrings[i]) matchedCount += 1;
+  }
+
+  return {
+    matchedCount,
+    simpleKnotCount: countSimpleKnots(knots),
+    valid: true,
+  };
+}
+
+function polishBottomRowForLoop(outcome: InternalSolveOutcome, startStrings: string[], targetGrid: string[][], stringCount: number): InternalSolveOutcome {
+  const lastRow = targetGrid.length - 1;
+  if (lastRow < 0) return outcome;
+  const knotCount = getNormalRowKnotCount(stringCount, lastRow);
+  if (knotCount <= 0) return outcome;
+
+  const workingKnots = outcome.result.knots.map((r) => r.slice());
+  let current = outcome.finalStrings.slice();
+  // Walk each bottom-row knot: flipping swap never alters any knot's visible color
+  for (let idx = 0; idx < knotCount; idx += 1) {
+    const leftCol = lastRow % 2 === 0 ? idx * 2 : idx * 2 + 1;
+    const rightCol = leftCol + 1;
+    const beforeMatches =
+      (current[leftCol] === startStrings[leftCol] ? 1 : 0) +
+      (current[rightCol] === startStrings[rightCol] ? 1 : 0);
+    const afterMatches =
+      (current[rightCol] === startStrings[leftCol] ? 1 : 0) +
+      (current[leftCol] === startStrings[rightCol] ? 1 : 0);
+    if (afterMatches > beforeMatches) {
+      workingKnots[lastRow][idx] = FLIP_SWAP_SAME_WINNER[workingKnots[lastRow][idx]];
+      const tmp = current[leftCol];
+      current[leftCol] = current[rightCol];
+      current[rightCol] = tmp;
+    }
+  }
+
+  const repeatMatches = current.reduce(
+    (sum, color, col) => sum + (color === startStrings[col] ? 1 : 0),
+    0,
+  );
+  if (repeatMatches <= outcome.repeatMatches) return outcome;
+
+  return {
+    ...outcome,
+    result: {
+      ...outcome.result,
+      knots: workingKnots,
+    },
+    finalStrings: current,
+    repeatMatches,
+    isRepeating: repeatMatches === stringCount,
+    simpleKnotCount: countSimpleKnots(workingKnots),
+  };
+}
+
 function solveInternal(
   initialStrings: string[],
   targetGrid: string[][],
   stringCount: number,
   enableMultiPass: boolean,
+  preferSeamlessLoop = false,
 ): InternalSolveOutcome {
   if (stringCount < 2 || targetGrid.length === 0) {
     const startStrings = normalizeInitialStrings(initialStrings, Math.max(0, stringCount), '');
@@ -429,25 +558,97 @@ function solveInternal(
     };
   }
 
-  let bestStrategy: SolverStrategy = 'spec';
-  let best = solveFromRow(initialStrings, targetGrid, stringCount, 'spec', null, -1);
+  const startStrings = normalizeInitialStrings(
+    initialStrings,
+    stringCount,
+    findFirstUsedColor(targetGrid),
+  );
+  const canStopEarly = (outcome: InternalSolveOutcome): boolean =>
+    outcome.result.mismatches.length === 0 && (!preferSeamlessLoop || outcome.isRepeating);
 
-  if (best.result.mismatches.length === 0) {
+  let bestStrategy: SolverStrategy = 'spec';
+  let best = solveFromRow(
+    initialStrings,
+    targetGrid,
+    stringCount,
+    'spec',
+    null,
+    -1,
+    undefined,
+    preferSeamlessLoop,
+  );
+
+  if (canStopEarly(best)) {
     return best;
   }
 
-  // Try partner-aware and simple-first strategies whenever greedy lookahead misses a knot.
+  // Try partner-aware and simple-first strategies whenever greedy lookahead misses a knot or loop closure.
   const fallbackStrategies: SolverStrategy[] = enableMultiPass
     ? ['partner-aware', 'simple-first']
     : ['simple-first'];
 
   for (const strategy of fallbackStrategies) {
-    const attempt = solveFromRow(initialStrings, targetGrid, stringCount, strategy, null, -1);
+    const attempt = solveFromRow(
+      initialStrings,
+      targetGrid,
+      stringCount,
+      strategy,
+      null,
+      -1,
+      undefined,
+      preferSeamlessLoop,
+    );
     if (isBetterOutcome(attempt, best)) {
       best = attempt;
       bestStrategy = strategy;
-      if (best.result.mismatches.length === 0) {
+      if (canStopEarly(best)) {
         return best;
+      }
+    }
+  }
+
+  // Bounded color-preserving loop repair when colors match 100% but strands do not return home yet.
+  if (
+    enableMultiPass &&
+    preferSeamlessLoop &&
+    best.result.mismatches.length === 0 &&
+    !best.isRepeating &&
+    targetGrid.length % 2 === 0
+  ) {
+    best = polishBottomRowForLoop(best, startStrings, targetGrid, stringCount);
+    if (best.isRepeating) {
+      return best;
+    }
+
+    const totalRows = targetGrid.length;
+    const minRow = Math.max(0, totalRows - 8);
+    let loopEvals = 0;
+
+    for (let r = totalRows - 2; r >= minRow && loopEvals < MAX_LOOP_REPAIR_EVALS; r -= 1) {
+      const knotCount = getNormalRowKnotCount(stringCount, r);
+      for (let idx = 0; idx < knotCount && loopEvals < MAX_LOOP_REPAIR_EVALS; idx += 1) {
+        loopEvals += 1;
+        const attempt = polishBottomRowForLoop(
+          solveFromRow(
+            initialStrings,
+            targetGrid,
+            stringCount,
+            bestStrategy,
+            best.result.knots,
+            r,
+            { row: r, idx },
+            true,
+          ),
+          startStrings,
+          targetGrid,
+          stringCount,
+        );
+        if (attempt.result.mismatches.length === 0 && isBetterOutcome(attempt, best)) {
+          best = attempt;
+          if (best.isRepeating) {
+            return best;
+          }
+        }
       }
     }
   }
@@ -494,6 +695,7 @@ function solveInternal(
         best.result.knots,
         cand.row,
         cand,
+        preferSeamlessLoop,
       );
       if (attempt.result.matchCount > best.result.matchCount) {
         best = attempt;
@@ -862,8 +1064,119 @@ export function solveNormalKnotsForStrings(
   initialStrings: string[],
   targetGrid: string[][],
   stringCount: number,
+  options?: NormalSolveOptions,
 ): NormalSolveResult {
-  return solveInternal(initialStrings, targetGrid, stringCount, true).result;
+  return solveInternal(
+    initialStrings,
+    targetGrid,
+    stringCount,
+    true,
+    options?.preferSeamlessLoop === true,
+  ).result;
+}
+
+/**
+ * Optimizes knot swap types (`FK<->FBK`, `BK<->BFK`) in place without changing pattern
+ * length or any visible knot color, maximizing ending-to-starting strand alignment.
+ */
+export function optimizeNormalLoopInPlace(
+  normal: NormalPatternData,
+  palette: ColorSwatch[],
+): NormalLoopOptimizationResult {
+  const comp = computeNormalPattern(normal, palette);
+  const N = comp.stringCount;
+  const matchedBefore = comp.finalStrings.reduce(
+    (sum, color, idx) => sum + (color === comp.initialStrings[idx] ? 1 : 0),
+    0,
+  );
+  const isBeforeSeamless = normal.rows > 0 && normal.rows % 2 === 0 && matchedBefore === N;
+
+  if (isBeforeSeamless || normal.rows <= 0 || normal.rows % 2 !== 0 || N < 2) {
+    return {
+      normal: {
+        stringCount: normal.stringCount,
+        rows: normal.rows,
+        initialStrings: normal.initialStrings.slice(),
+        knots: normal.knots.map((r) => r.slice()),
+      },
+      improved: false,
+      isSeamless: isBeforeSeamless,
+      matchedBefore,
+      matchedAfter: matchedBefore,
+    };
+  }
+
+  const targetGrid = comp.knots.map((row) => row.map((knot) => knot.winnerColorId));
+  let bestKnots = normal.knots.map((r) => r.slice());
+  let bestMatched = matchedBefore;
+  let bestSimple = countSimpleKnots(bestKnots);
+
+  // Candidate 1: direct color-preserving bottom-up hill climb on the user's current knots
+  let working = normal.knots.map((r) => r.slice());
+  let passImproved = true;
+  let maxPasses = 4;
+  while (passImproved && maxPasses > 0 && bestMatched < N) {
+    passImproved = false;
+    maxPasses -= 1;
+    for (let r = normal.rows - 1; r >= 0 && bestMatched < N; r -= 1) {
+      const knotCount = getNormalRowKnotCount(N, r);
+      for (let idx = 0; idx < knotCount && bestMatched < N; idx += 1) {
+        const orig = working[r]?.[idx];
+        if (!orig) continue;
+        working[r][idx] = FLIP_SWAP_SAME_WINNER[orig];
+        const ev = evaluateKnotsPreservingColors(comp.initialStrings, working, targetGrid, N);
+        if (
+          ev.valid &&
+          (ev.matchedCount > bestMatched ||
+            (ev.matchedCount === bestMatched && ev.simpleKnotCount > bestSimple))
+        ) {
+          bestMatched = ev.matchedCount;
+          bestSimple = ev.simpleKnotCount;
+          bestKnots = working.map((row) => row.slice());
+          passImproved = true;
+        } else {
+          working[r][idx] = orig;
+        }
+      }
+    }
+    working = bestKnots.map((row) => row.slice());
+  }
+
+  // Candidate 2: solver re-synthesis with loop priority (only accepted if 0 color mismatches)
+  const solvedOutcome = solveInternal(comp.initialStrings, targetGrid, N, true, true);
+  if (solvedOutcome.result.mismatches.length === 0) {
+    const solvedEv = evaluateKnotsPreservingColors(
+      comp.initialStrings,
+      solvedOutcome.result.knots,
+      targetGrid,
+      N,
+    );
+    if (
+      solvedEv.valid &&
+      (solvedEv.matchedCount > bestMatched ||
+        (solvedEv.matchedCount === bestMatched && solvedEv.simpleKnotCount > bestSimple))
+    ) {
+      bestMatched = solvedEv.matchedCount;
+      bestSimple = solvedEv.simpleKnotCount;
+      bestKnots = solvedOutcome.result.knots.map((row) => row.slice());
+    }
+  }
+
+  const improved = bestMatched > matchedBefore;
+  const nextNormal: NormalPatternData = {
+    stringCount: normal.stringCount,
+    rows: normal.rows,
+    initialStrings: normal.initialStrings.slice(),
+    knots: improved ? bestKnots : normal.knots.map((r) => r.slice()),
+  };
+
+  return {
+    normal: nextNormal,
+    improved,
+    isSeamless: bestMatched === N,
+    matchedBefore,
+    matchedAfter: bestMatched,
+  };
 }
 
 /**
@@ -875,11 +1188,13 @@ export function autoSolveNormalFromPixels(
   stringCount: number,
   paletteIds: string[],
   baseInitialStrings?: string[],
+  options?: NormalSolveOptions,
 ): NormalAutoSolveResult {
+  const preferLoop = options?.preferSeamlessLoop === true;
   const safeCount = Math.max(0, stringCount);
   if (safeCount < 2 || targetGrid.length === 0) {
     const emptyStrings = normalizeInitialStrings(baseInitialStrings ?? [], safeCount, paletteIds[0] ?? '');
-    const solved = solveInternal(emptyStrings, targetGrid, safeCount, false);
+    const solved = solveInternal(emptyStrings, targetGrid, safeCount, false, preferLoop);
     return { ...solved.result, initialStrings: emptyStrings };
   }
 
@@ -893,12 +1208,12 @@ export function autoSolveNormalFromPixels(
   );
 
   let bestStrings = candidates[0] ?? normalizeInitialStrings(baseInitialStrings ?? [], safeCount, orderedUsed[0] ?? '');
-  let bestOutcome = solveInternal(bestStrings, targetGrid, safeCount, false);
+  let bestOutcome = solveInternal(bestStrings, targetGrid, safeCount, false, preferLoop);
   let evals = 1;
 
   for (let i = 1; i < candidates.length && evals < MAX_AUTO_SOLVE_EVALS; i += 1) {
     const cand = candidates[i];
-    const outcome = solveInternal(cand, targetGrid, safeCount, false);
+    const outcome = solveInternal(cand, targetGrid, safeCount, false, preferLoop);
     evals += 1;
     if (isBetterOutcome(outcome, bestOutcome)) {
       bestStrings = cand;
@@ -930,7 +1245,7 @@ export function autoSolveNormalFromPixels(
           const tmpR = trial[mi];
           trial[mi] = trial[mj];
           trial[mj] = tmpR;
-          const outcome = solveInternal(trial, targetGrid, safeCount, false);
+          const outcome = solveInternal(trial, targetGrid, safeCount, false, preferLoop);
           evals += 1;
           if (isBetterOutcome(outcome, bestOutcome)) {
             bestStrings = trial;
@@ -958,7 +1273,7 @@ export function autoSolveNormalFromPixels(
 
         const trial = bestStrings.slice();
         trial[slot] = nextColor;
-        const outcome = solveInternal(trial, targetGrid, safeCount, false);
+        const outcome = solveInternal(trial, targetGrid, safeCount, false, preferLoop);
         evals += 1;
 
         if (isBetterOutcome(outcome, bestOutcome)) {
@@ -979,7 +1294,7 @@ export function autoSolveNormalFromPixels(
       const trial = bestStrings.slice();
       trial[i] = bestStrings[i + 1];
       trial[i + 1] = bestStrings[i];
-      const outcome = solveInternal(trial, targetGrid, safeCount, false);
+      const outcome = solveInternal(trial, targetGrid, safeCount, false, preferLoop);
       evals += 1;
 
       if (isBetterOutcome(outcome, bestOutcome)) {
@@ -1002,7 +1317,7 @@ export function autoSolveNormalFromPixels(
         const trial = bestStrings.slice();
         trial[i] = bestStrings[j];
         trial[j] = bestStrings[i];
-        const outcome = solveInternal(trial, targetGrid, safeCount, false);
+        const outcome = solveInternal(trial, targetGrid, safeCount, false, preferLoop);
         evals += 1;
 
         if (isBetterOutcome(outcome, bestOutcome)) {
@@ -1018,9 +1333,9 @@ export function autoSolveNormalFromPixels(
     if (!improved) break;
   }
 
-  // Final ancestor-flip repair pass on the winning strand order if any mismatches remain.
-  if (bestOutcome.result.mismatches.length > 0) {
-    const repaired = solveInternal(bestStrings, targetGrid, safeCount, true);
+  // Final repair pass on the winning strand order when mismatches remain or loop closure is requested.
+  if (bestOutcome.result.mismatches.length > 0 || (preferLoop && !bestOutcome.isRepeating)) {
+    const repaired = solveInternal(bestStrings, targetGrid, safeCount, true, preferLoop);
     if (isBetterOutcome(repaired, bestOutcome)) {
       bestOutcome = repaired;
     }

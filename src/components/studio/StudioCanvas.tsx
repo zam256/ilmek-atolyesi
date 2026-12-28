@@ -11,8 +11,13 @@ import {
 import { Maximize2, Minus, Plus, X } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import { computeAlphaPattern } from '../../core/alphaEngine';
-import { computeNormalPattern } from '../../core/normalEngine';
 import {
+  analyzeNormalLoop,
+  computeNormalPattern,
+  expandNormalPattern,
+} from '../../core/normalEngine';
+import {
+  expandAlphaComputation,
   getAlphaLayoutMetrics,
   getNormalLayoutMetrics,
   hitTestAlphaDiagram,
@@ -641,6 +646,57 @@ function renderNormalPixelGrid(
   return metrics;
 }
 
+function drawStudioSeamBanner(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  x2: number,
+  seamY: number,
+  label: string,
+  tone: 'ok' | 'warn',
+  isDark: boolean,
+): void {
+  const color =
+    tone === 'ok'
+      ? isDark
+        ? '#F2A900'
+        : '#CC6F00'
+      : isDark
+        ? '#E67A60'
+        : '#B03E26';
+  const pillBg = isDark ? 'rgba(22, 20, 18, 0.94)' : 'rgba(253, 251, 244, 0.96)';
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(x1, seamY);
+  ctx.lineTo(x2, seamY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
+  const tw = ctx.measureText(label).width;
+  const pillW = tw + 14;
+  const pillH = 16;
+  const pillX = (x1 + x2 - pillW) * 0.5;
+  const pillY = seamY - pillH * 0.5;
+
+  ctx.beginPath();
+  ctx.roundRect(pillX, pillY, pillW, pillH, 999);
+  ctx.fillStyle = pillBg;
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, pillX + pillW * 0.5, seamY + 0.5);
+  ctx.restore();
+}
+
 export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
   function StudioCanvas({ externalHoverStringRef, wakeLoopRef }, ref) {
     const project = useProjectStore((s) => s.project);
@@ -657,6 +713,7 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
     const showGrid = useProjectStore((s) => s.showGrid);
     const realisticView = useProjectStore((s) => s.realisticView);
     const alphaDiagramStyle = useProjectStore((s) => s.alphaDiagramStyle);
+    const seamlessPreview = useProjectStore((s) => s.seamlessPreview);
     const activeColorId = useProjectStore((s) => s.activeColorId);
 
     const paintAlphaCell = useProjectStore((s) => s.paintAlphaCell);
@@ -688,11 +745,32 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
       return computeNormalPattern(project.normal, project.palette);
     }, [project.patternType, project.normal, project.palette]);
 
+    const normalLoop = useMemo(() => {
+      if (!seamlessPreview || project.patternType !== 'normal' || !project.normal) return null;
+      return analyzeNormalLoop(project.normal, project.palette);
+    }, [seamlessPreview, project.patternType, project.normal, project.palette]);
+
+    const normalExpanded2x = useMemo<NormalComputation | null>(() => {
+      if (!seamlessPreview || project.patternType !== 'normal' || !project.normal) return null;
+      if (project.normal.rows <= 0) return null;
+      const { pattern } = expandNormalPattern(project.normal, 2);
+      return computeNormalPattern(pattern, project.palette);
+    }, [seamlessPreview, project.patternType, project.normal, project.palette]);
+
+    const alphaExpanded2x = useMemo<AlphaComputation | null>(() => {
+      if (!seamlessPreview || project.patternType !== 'alpha' || !alphaComp) return null;
+      if (alphaComp.rows <= 0) return null;
+      return expandAlphaComputation(alphaComp, project.palette, 2);
+    }, [seamlessPreview, project.patternType, alphaComp, project.palette]);
+
     // Live refs for zero-rerender 60 FPS RAF loop
     const stateRef = useRef({
       project,
       alphaComp,
       normalComp,
+      normalLoop,
+      normalExpanded2x,
+      alphaExpanded2x,
       theme,
       alphaTool,
       normalTool,
@@ -706,12 +784,16 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
       showGrid,
       realisticView,
       alphaDiagramStyle,
+      seamlessPreview,
       activeColorId,
     });
     stateRef.current = {
       project,
       alphaComp,
       normalComp,
+      normalLoop,
+      normalExpanded2x,
+      alphaExpanded2x,
       theme,
       alphaTool,
       normalTool,
@@ -725,6 +807,7 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
       showGrid,
       realisticView,
       alphaDiagramStyle,
+      seamlessPreview,
       activeColorId,
     };
 
@@ -793,14 +876,16 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
     const getDiagramSize = useCallback(() => {
       const s = stateRef.current;
       if (s.project.patternType === 'normal' && s.project.normal) {
+        const ghostRows = s.seamlessPreview ? Math.min(s.project.normal.rows, 4) : 0;
         if (s.normalEditorStyle === 'pixels') {
           const m = getNormalPixelMetrics(s.project.normal.stringCount, s.project.normal.rows);
-          return { w: m.width, h: m.height };
+          return { w: m.width, h: m.height + (ghostRows > 0 ? ghostRows * m.halfDiag + 28 : 0) };
         }
         const m = getNormalLayoutMetrics(s.project.normal.stringCount, s.project.normal.rows);
-        return { w: m.width, h: m.height };
+        return { w: m.width, h: m.height + (ghostRows > 0 ? ghostRows * m.cellH + 28 : 0) };
       }
       if (s.project.patternType === 'alpha' && s.project.alpha) {
+        const ghostRows = s.seamlessPreview ? Math.min(s.project.alpha.rows, 4) : 0;
         if (s.alphaDiagramStyle === 'knots' && s.alphaComp?.weftThreads?.length) {
           let maxLeftSlot = 0;
           let maxRightSlot = 0;
@@ -812,10 +897,13 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
             padLeft: 72 + maxLeftSlot * 30,
             padRight: 72 + maxRightSlot * 30,
           });
-          return { w: m.width, h: m.height };
+          return { w: m.width, h: m.height + (ghostRows > 0 ? ghostRows * m.cellH + 28 : 0) };
         }
         const defaultMetrics = getAlphaLayoutMetrics(s.project.alpha.cols, s.project.alpha.rows);
-        return { w: defaultMetrics.width, h: defaultMetrics.height };
+        return {
+          w: defaultMetrics.width,
+          h: defaultMetrics.height + (ghostRows > 0 ? ghostRows * defaultMetrics.cellH + 28 : 0),
+        };
       }
       return { w: 400, h: 400 };
     }, []);
@@ -1032,6 +1120,64 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
                 mismatches: validDraft ? s.normalMismatches : [],
               });
               lastMetricsNormalPixelRef.current = metrics;
+
+              // Ghost continuation rows (non-interactive seam preview for repeat 2)
+              if (s.seamlessPreview && s.normalExpanded2x && s.normalLoop) {
+                const baseRows = s.normalComp.rows;
+                const ghostRows = Math.min(baseRows, 4);
+                const R = metrics.halfDiag;
+                const tileR = Math.max(8, R - 2.6);
+                const cornerR = tileR * 0.28;
+                const seamY = metrics.gridTop + baseRows * R + R * 0.5;
+                const isDark = s.theme === 'dark';
+
+                const labelMap = new Map<string, { hex: string; label: string }>();
+                s.project.palette.forEach((sw, i) => {
+                  labelMap.set(sw.id, { hex: sw.hex, label: sw.label ?? getSwatchLetter(i) });
+                });
+
+                ctx.save();
+                ctx.globalAlpha = 0.44;
+                for (let r = baseRows; r < baseRows + ghostRows; r += 1) {
+                  const rowKnots = s.normalExpanded2x.knots[r];
+                  if (!rowKnots) continue;
+                  for (let idx = 0; idx < rowKnots.length; idx += 1) {
+                    const knot = rowKnots[idx];
+                    const { cx, cy } = getNormalDiamondCenter(metrics, r, idx);
+                    const sw = labelMap.get(knot.winnerColorId);
+                    const hex = sw?.hex ?? knot.winnerHex;
+                    traceRoundedDiamondPath(ctx, cx, cy, tileR, cornerR);
+                    ctx.fillStyle = hex;
+                    ctx.fill();
+                    ctx.strokeStyle = isDark ? 'rgba(246, 235, 203, 0.24)' : 'rgba(58, 36, 16, 0.26)';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+
+                    if (sw?.label) {
+                      ctx.fillStyle = getContrastArrowColor(hex);
+                      ctx.font = '700 9.5px "Space Grotesk", system-ui, sans-serif';
+                      ctx.textAlign = 'center';
+                      ctx.textBaseline = 'middle';
+                      ctx.fillText(sw.label, cx, cy + 0.5);
+                    }
+                  }
+                }
+                ctx.restore();
+
+                drawStudioSeamBanner(
+                  ctx,
+                  metrics.gridLeft - 14,
+                  metrics.gridLeft + metrics.gridW + 14,
+                  seamY,
+                  s.normalLoop.isSeamless
+                    ? '↻ Başa Sarıyor · Kesintisiz ✓'
+                    : !s.normalLoop.hasEvenRows
+                      ? '↻ Başa Sarıyor · Satır Kayması!'
+                      : '↻ Başa Sarıyor · İp Sırası Kayıyor!',
+                  s.normalLoop.isSeamless ? 'ok' : 'warn',
+                  isDark,
+                );
+              }
             } else {
               const extIdx = externalHoverStringRef.current;
               const activeHover: NormalHoverState =
@@ -1065,6 +1211,43 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
                 renderOpts,
               );
               lastMetricsNormalRef.current = metrics;
+
+              if (s.seamlessPreview && s.normalExpanded2x && s.normalLoop) {
+                const baseRows = s.normalComp.rows;
+                const ghostRows = Math.min(baseRows, 4);
+                const seamY = metrics.gridTop + (baseRows - 0.5) * metrics.cellH;
+                const clipBottom = seamY + ghostRows * metrics.cellH + 14;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(-40, seamY, metrics.width + 80, Math.max(0, clipBottom - seamY));
+                ctx.clip();
+                ctx.globalAlpha = 0.44;
+                renderNormalDiagram(ctx, s.normalExpanded2x, s.project.palette, {
+                  theme: s.theme,
+                  showArrows: s.showArrows,
+                  showGrid: s.showGrid,
+                  realistic: s.realisticView,
+                  showRowNumbers: true,
+                  showStrandLabels: false,
+                  background: 'transparent',
+                });
+                ctx.restore();
+
+                drawStudioSeamBanner(
+                  ctx,
+                  metrics.gridLeft - metrics.cellW * 0.62,
+                  metrics.gridLeft + (s.normalComp.stringCount - 1) * metrics.cellW + metrics.cellW * 0.62,
+                  seamY,
+                  s.normalLoop.isSeamless
+                    ? '↻ Başa Sarıyor · Kesintisiz ✓'
+                    : !s.normalLoop.hasEvenRows
+                      ? '↻ Başa Sarıyor · Satır Kayması!'
+                      : '↻ Başa Sarıyor · İp Sırası Kayıyor!',
+                  s.normalLoop.isSeamless ? 'ok' : 'warn',
+                  s.theme === 'dark',
+                );
+              }
             }
           } else if (s.project.patternType === 'alpha' && s.alphaComp) {
             const alphaHover = hoverAlphaStateRef.current;
@@ -1091,6 +1274,47 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
               background: 'transparent',
             });
             lastMetricsAlphaRef.current = metrics;
+
+            if (s.seamlessPreview && s.alphaExpanded2x) {
+              const baseRows = s.alphaComp.rows;
+              const ghostRows = Math.min(baseRows, 4);
+              const seamY = metrics.gridTop + baseRows * metrics.cellH;
+              const clipH = ghostRows * metrics.cellH + 6;
+              const isEvenRows = baseRows % 2 === 0;
+
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(-20, seamY, metrics.width + 40, clipH);
+              ctx.clip();
+              ctx.globalAlpha = 0.44;
+              renderAlphaGrid(ctx, s.alphaExpanded2x, s.project.palette, {
+                theme: s.theme,
+                showGrid: s.showGrid,
+                showArrows: s.showArrows,
+                realistic: s.realisticView,
+                diagramStyle: s.alphaDiagramStyle,
+                padLeft: metrics.padLeft,
+                padRight: metrics.padRight,
+                padTop: metrics.padTop,
+                padBottom: metrics.padBottom,
+                showRowNumbers: true,
+                showLegendLetters: true,
+                background: 'transparent',
+              });
+              ctx.restore();
+
+              drawStudioSeamBanner(
+                ctx,
+                metrics.gridLeft - 12,
+                metrics.gridLeft + metrics.gridW + 12,
+                seamY,
+                isEvenRows
+                  ? '↻ Başa Sarıyor · Devam Örgüsü'
+                  : '↻ Başa Sarıyor · Atkı Yönü Ters Döner',
+                isEvenRows ? 'ok' : 'warn',
+                s.theme === 'dark',
+              );
+            }
           }
 
           ctx.restore();
@@ -1232,6 +1456,10 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
       realisticView,
       mirrorH,
       mirrorV,
+      seamlessPreview,
+      normalLoop,
+      normalExpanded2x,
+      alphaExpanded2x,
       fitView,
       scheduleFrame,
     ]);

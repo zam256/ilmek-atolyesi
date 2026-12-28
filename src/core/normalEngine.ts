@@ -5,6 +5,9 @@ import type {
   NormalEdgeSegment,
   NormalKnotResult,
   NormalKnotType,
+  NormalLoopAnalysis,
+  NormalLoopClosureResult,
+  NormalLoopClosureStrategy,
   NormalPatternData,
   NormalSegment,
   NormalStringPath,
@@ -377,6 +380,239 @@ export function getRepeatCycleCount(
   }
 
   return null;
+}
+
+function makeNeutralNormalRow(stringCount: number, rowIndex: number): NormalKnotType[] {
+  const isEven = rowIndex % 2 === 0;
+  const knotCount = getNormalRowKnotCount(stringCount, rowIndex);
+  const row: NormalKnotType[] = [];
+  for (let idx = 0; idx < knotCount; idx += 1) {
+    const leftCol = isEven ? idx * 2 : idx * 2 + 1;
+    row.push(leftCol + 0.5 < stringCount / 2 ? 'FBK' : 'BFK');
+  }
+  return row;
+}
+
+function invertMirrorKnot(knotType: NormalKnotType): NormalKnotType {
+  if (knotType === 'FK') return 'BK';
+  if (knotType === 'BK') return 'FK';
+  return knotType;
+}
+
+/**
+ * Repeats a Normal pattern `repeatCount` times while protecting row parity for
+ * odd-row patterns so row knot counts always match `getNormalRowKnotCount`.
+ */
+export function expandNormalPattern(
+  normal: NormalPatternData,
+  repeatCount: number,
+): { pattern: NormalPatternData; parityAdjusted: boolean } {
+  const safeRepeats = Math.max(1, Math.min(12, Math.floor(repeatCount || 1)));
+  if (safeRepeats <= 1 || normal.rows <= 0) {
+    return {
+      pattern: {
+        stringCount: normal.stringCount,
+        rows: normal.rows,
+        initialStrings: normal.initialStrings.slice(),
+        knots: normal.knots.map((row) => row.slice()),
+      },
+      parityAdjusted: false,
+    };
+  }
+
+  const baseRows = normal.rows;
+  const isOddRows = baseRows % 2 === 1;
+  const repeatedKnots: NormalKnotType[][] = [];
+
+  for (let rep = 0; rep < safeRepeats; rep += 1) {
+    for (let r = 0; r < baseRows; r += 1) {
+      const srcRow = normal.knots[r] ?? [];
+      if (!isOddRows) {
+        repeatedKnots.push(srcRow.slice());
+      } else {
+        const outRow = rep * baseRows + r;
+        const expected = getNormalRowKnotCount(normal.stringCount, outRow);
+        repeatedKnots.push(
+          Array.from({ length: expected }, (_, idx) => srcRow[idx] ?? 'FBK'),
+        );
+      }
+    }
+  }
+
+  return {
+    pattern: {
+      stringCount: normal.stringCount,
+      rows: baseRows * safeRepeats,
+      initialStrings: normal.initialStrings.slice(),
+      knots: repeatedKnots,
+    },
+    parityAdjusted: isOddRows,
+  };
+}
+
+/**
+ * Analyzes whether a Normal pattern repeats seamlessly back to row 1.
+ */
+export function analyzeNormalLoop(
+  normal: NormalPatternData,
+  palette: ColorSwatch[],
+  maxRepeats = 12,
+): NormalLoopAnalysis {
+  const comp = computeNormalPattern(normal, palette);
+  const hasEvenRows = normal.rows > 0 && normal.rows % 2 === 0;
+  const mismatchedIndices: number[] = [];
+  for (let i = 0; i < comp.stringCount; i += 1) {
+    if (comp.finalStrings[i] !== comp.initialStrings[i]) {
+      mismatchedIndices.push(i);
+    }
+  }
+  const totalStrandCount = comp.stringCount;
+  const matchedStrandCount = Math.max(0, totalStrandCount - mismatchedIndices.length);
+  const isColorOrderMatched = comp.isRepeating;
+  const isSeamless = hasEvenRows && isColorOrderMatched;
+  const cycleCount = hasEvenRows ? getRepeatCycleCount(normal, palette, maxRepeats) : null;
+
+  return {
+    hasEvenRows,
+    isColorOrderMatched,
+    isSeamless,
+    cycleCount,
+    matchedStrandCount,
+    totalStrandCount,
+    mismatchedIndices,
+    initialStrings: comp.initialStrings.slice(),
+    finalStrings: comp.finalStrings.slice(),
+  };
+}
+
+/**
+ * Appends the minimal transition bridge or exact mirror inverse rows needed so
+ * the ending strand order and row parity match row 1 seamlessly.
+ */
+export function buildNormalLoopClosure(
+  normal: NormalPatternData,
+  palette: ColorSwatch[],
+  strategy: NormalLoopClosureStrategy,
+): NormalLoopClosureResult {
+  const currentAnalysis = analyzeNormalLoop(normal, palette);
+  if (currentAnalysis.isSeamless) {
+    return {
+      normal: {
+        stringCount: normal.stringCount,
+        rows: normal.rows,
+        initialStrings: normal.initialStrings.slice(),
+        knots: normal.knots.map((row) => row.slice()),
+      },
+      addedRows: 0,
+      strategy,
+      isSeamless: true,
+    };
+  }
+
+  const N = Math.max(0, normal.stringCount);
+
+  if (strategy === 'bridge') {
+    const comp = computeNormalPattern(normal, palette);
+    const current = comp.finalStrings.slice();
+    const target = comp.initialStrings.slice();
+
+    // Order-preserving FIFO target slot mapping avoids unnecessary swaps of identical colors
+    const targetQueues = new Map<string, number[]>();
+    for (let i = 0; i < target.length; i += 1) {
+      const color = target[i];
+      const q = targetQueues.get(color);
+      if (q) {
+        q.push(i);
+      } else {
+        targetQueues.set(color, [i]);
+      }
+    }
+    const dest = current.map((color, fallbackIdx) => {
+      const q = targetQueues.get(color);
+      if (q && q.length > 0) return q.shift()!;
+      return fallbackIdx;
+    });
+
+    const isMatched = () => current.every((c, i) => c === target[i]);
+    const extraKnots: NormalKnotType[][] = [];
+    let nextRow = normal.rows;
+    const maxExtra = N + 4;
+
+    while ((!isMatched() || nextRow % 2 !== 0) && extraKnots.length < maxExtra) {
+      const isEven = nextRow % 2 === 0;
+      const knotCount = getNormalRowKnotCount(N, nextRow);
+      const rowKnots: NormalKnotType[] = [];
+
+      for (let idx = 0; idx < knotCount; idx += 1) {
+        const leftCol = isEven ? idx * 2 : idx * 2 + 1;
+        const rightCol = leftCol + 1;
+        if (dest[leftCol] > dest[rightCol]) {
+          rowKnots.push(leftCol + 0.5 < N / 2 ? 'FK' : 'BK');
+          const tmpDest = dest[leftCol];
+          dest[leftCol] = dest[rightCol];
+          dest[rightCol] = tmpDest;
+          const tmpColor = current[leftCol];
+          current[leftCol] = current[rightCol];
+          current[rightCol] = tmpColor;
+        } else {
+          rowKnots.push(leftCol + 0.5 < N / 2 ? 'FBK' : 'BFK');
+        }
+      }
+
+      extraKnots.push(rowKnots);
+      nextRow += 1;
+    }
+
+    const nextNormal: NormalPatternData = {
+      stringCount: normal.stringCount,
+      rows: normal.rows + extraKnots.length,
+      initialStrings: normal.initialStrings.slice(),
+      knots: [...normal.knots.map((r) => r.slice()), ...extraKnots],
+    };
+
+    return {
+      normal: nextNormal,
+      addedRows: extraKnots.length,
+      strategy,
+      isSeamless: analyzeNormalLoop(nextNormal, palette).isSeamless,
+    };
+  }
+
+  // Mirror closure: exact permutation inverse preserving row parity
+  const R = normal.rows;
+  const outKnots = normal.knots.map((row) => row.slice());
+  const lastRow = R > 0 ? normal.knots[R - 1] ?? [] : [];
+  const lastRowHasNoSwaps =
+    R >= 2 && lastRow.every((k) => k === 'FBK' || k === 'BFK');
+
+  if (lastRowHasNoSwaps) {
+    for (let r = R - 2; r >= 0; r -= 1) {
+      outKnots.push((normal.knots[r] ?? []).map(invertMirrorKnot));
+    }
+    if (outKnots.length % 2 !== 0) {
+      outKnots.push(makeNeutralNormalRow(N, outKnots.length));
+    }
+  } else {
+    outKnots.push(makeNeutralNormalRow(N, outKnots.length));
+    for (let r = R - 1; r >= 0; r -= 1) {
+      outKnots.push((normal.knots[r] ?? []).map(invertMirrorKnot));
+    }
+    outKnots.push(makeNeutralNormalRow(N, outKnots.length));
+  }
+
+  const nextNormal: NormalPatternData = {
+    stringCount: normal.stringCount,
+    rows: outKnots.length,
+    initialStrings: normal.initialStrings.slice(),
+    knots: outKnots,
+  };
+
+  return {
+    normal: nextNormal,
+    addedRows: Math.max(0, outKnots.length - normal.rows),
+    strategy,
+    isSeamless: analyzeNormalLoop(nextNormal, palette).isSeamless,
+  };
 }
 
 /**

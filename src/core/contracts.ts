@@ -140,6 +140,7 @@ export interface RenderNormalDiagramOptions extends NormalLayoutOptions {
   realistic: boolean;
   hover?: NormalHoverState;
   repeatCount?: number;
+  repeatBoundaryInterval?: number;
   revealUpToRow?: number;
   revealUpToKnot?: { row: number; idx: number };
   showRowNumbers?: boolean;
@@ -188,6 +189,7 @@ export interface RenderAlphaGridOptions extends AlphaLayoutOptions {
   mirrorH?: boolean;
   mirrorV?: boolean;
   repeatCount?: number;
+  repeatBoundaryInterval?: number;
   revealUpToRow?: number;
   revealUpToKnot?: { row: number; idx: number };
   revealZigZag?: boolean;
@@ -282,6 +284,7 @@ export interface GeneratePatternSvgOptions {
   includeArrows?: boolean;
   includeTitle?: boolean;
   repeatCount?: number;
+  repeatBoundaryInterval?: number;
   background?: 'theme' | 'transparent' | 'parchment' | 'obsidian';
 }
 

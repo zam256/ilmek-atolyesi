@@ -7,6 +7,7 @@ import type {
   BraceletProject,
   ColorSwatch,
   NormalKnotType,
+  NormalLoopClosureStrategy,
   NormalPatternData,
   NormalSymmetryMode,
   NormalTool,
@@ -17,9 +18,11 @@ import type {
 } from '../types/bracelet';
 import { clonePaletteSwatches, getPaletteById, getSwatchLetter } from '../data/palettes';
 import { cloneProject, createStarterPresets } from '../data/presets';
+import { buildNormalLoopClosure } from '../core/normalEngine';
 import {
   autoSolveNormalFromPixels,
   extractNormalTargetGrid,
+  optimizeNormalLoopInPlace as runOptimizeNormalLoopInPlace,
   solveNormalKnotsForStrings,
 } from '../core/normalSolver';
 import {
@@ -33,8 +36,36 @@ import {
 } from './db';
 
 const THEME_STORAGE_KEY = 'ilmek-atolyesi:theme';
+const SEAMLESS_PREVIEW_STORAGE_KEY = 'ilmek-seamless-preview';
 const AUTOSAVE_DELAY_MS = 650;
 const EMPTY_MISMATCHES: NormalPixelMismatch[] = [];
+
+export function getProjectRepeatCount(project: BraceletProject): number {
+  const raw = project.repeatCount ?? 2;
+  if (!Number.isFinite(raw)) return 2;
+  return Math.max(1, Math.min(12, Math.round(raw)));
+}
+
+function readInitialSeamlessPreview(): boolean {
+  try {
+    if (typeof window !== 'undefined') {
+      return window.localStorage.getItem(SEAMLESS_PREVIEW_STORAGE_KEY) === '1';
+    }
+  } catch {
+    // Ignore storage access errors.
+  }
+  return false;
+}
+
+function persistSeamlessPreview(enabled: boolean): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(SEAMLESS_PREVIEW_STORAGE_KEY, enabled ? '1' : '0');
+    }
+  } catch {
+    // Ignore storage access errors.
+  }
+}
 
 type ThumbnailGenerator = (project: BraceletProject, size?: number) => string;
 
@@ -276,6 +307,8 @@ export interface ProjectStoreState {
   realisticView: boolean;
   alphaDiagramStyle: AlphaDiagramStyle;
   showLivePreview: boolean;
+  seamlessPreview: boolean;
+  preferSeamlessSolve: boolean;
   hoveredStringIdx: number | null;
   errorMessage: string | null;
 
@@ -293,12 +326,14 @@ export interface ProjectStoreState {
   // Project metadata & mode
   setProjectTitle: (title: string) => void;
   setPatternType: (patternType: PatternType) => void;
+  setRepeatCount: (count: number) => void;
 
   // Alpha editing actions
   paintAlphaCell: (row: number, col: number, colorId?: string) => void;
   floodFillAlphaCell: (row: number, col: number, colorId?: string) => void;
   resizeAlpha: (cols: number, rows: number) => void;
   setAlphaBaseColor: (colorId: string) => void;
+  padAlphaToEvenRows: () => void;
 
   // Normal editing actions
   setNormalKnot: (row: number, idx: number, knotType?: NormalKnotType) => void;
@@ -314,6 +349,16 @@ export interface ProjectStoreState {
   reorderNormalStrings: (fromIndex: number, toIndex: number) => void;
   resizeNormal: (stringCount: number, rows: number) => void;
   applyNormalSymmetry: (mode: NormalSymmetryMode) => void;
+  optimizeNormalLoopInPlace: () => {
+    improved: boolean;
+    isSeamless: boolean;
+    matchedBefore: number;
+    matchedAfter: number;
+  };
+  closeNormalLoop: (strategy: NormalLoopClosureStrategy) => {
+    addedRows: number;
+    isSeamless: boolean;
+  };
 
   // Shared pattern utilities
   clearCurrentPattern: () => void;
@@ -343,6 +388,9 @@ export interface ProjectStoreState {
   toggleAlphaDiagramStyle: () => void;
   setShowLivePreview: (show: boolean) => void;
   toggleShowLivePreview: () => void;
+  setSeamlessPreview: (enabled: boolean) => void;
+  toggleSeamlessPreview: () => void;
+  setPreferSeamlessSolve: (enabled: boolean) => void;
   setHoveredStringIdx: (index: number | null) => void;
   clearError: () => void;
 }
@@ -419,6 +467,8 @@ export const useProjectStore = create<ProjectStoreState>()(
         realisticView: false,
         alphaDiagramStyle: 'pixels',
         showLivePreview: true,
+        seamlessPreview: readInitialSeamlessPreview(),
+        preferSeamlessSolve: true,
         hoveredStringIdx: null,
         errorMessage: null,
 
@@ -628,6 +678,14 @@ export const useProjectStore = create<ProjectStoreState>()(
           updateProject((draft) => ({ ...draft, title: trimmed }));
         },
 
+        setRepeatCount: (count) => {
+          const safe = Math.max(1, Math.min(12, Math.round(Number.isFinite(count) ? count : 1)));
+          if (getProjectRepeatCount(get().project) === safe && get().project.repeatCount === safe) {
+            return;
+          }
+          updateProject((draft) => ({ ...draft, repeatCount: safe }));
+        },
+
         setPatternType: (patternType) => {
           const current = get().project;
           if (current.patternType === patternType) return;
@@ -719,6 +777,12 @@ export const useProjectStore = create<ProjectStoreState>()(
             );
             return draft;
           });
+        },
+
+        padAlphaToEvenRows: () => {
+          const alpha = get().project.alpha;
+          if (!alpha || alpha.rows % 2 === 0) return;
+          get().resizeAlpha(alpha.cols, alpha.rows + 1);
         },
 
         setNormalKnot: (row, idx, knotType) => {
@@ -831,6 +895,7 @@ export const useProjectStore = create<ProjectStoreState>()(
               stringCount,
               project.palette.map((s) => s.id),
               initialStrings,
+              { preferSeamlessLoop: get().preferSeamlessSolve },
             );
             updateProject(
               (draft) => {
@@ -850,7 +915,9 @@ export const useProjectStore = create<ProjectStoreState>()(
               },
             );
           } else {
-            const solved = solveNormalKnotsForStrings(initialStrings, baseGrid, stringCount);
+            const solved = solveNormalKnotsForStrings(initialStrings, baseGrid, stringCount, {
+              preferSeamlessLoop: get().preferSeamlessSolve,
+            });
             updateProject(
               (draft) => {
                 if (!draft.normal) return draft;
@@ -883,6 +950,7 @@ export const useProjectStore = create<ProjectStoreState>()(
             stringCount,
             project.palette.map((s) => s.id),
             initialStrings,
+            { preferSeamlessLoop: get().preferSeamlessSolve },
           );
 
           updateProject(
@@ -959,7 +1027,7 @@ export const useProjectStore = create<ProjectStoreState>()(
 
         resizeNormal: (stringCount, rows) => {
           const safeCount = Math.max(4, Math.min(24, Math.round(stringCount)));
-          const safeRows = Math.max(4, Math.min(60, Math.round(rows)));
+          const safeRows = Math.max(4, Math.min(120, Math.round(rows)));
           updateProject(
             (draft) => {
               const current = draft.normal ?? buildDefaultNormal(draft.palette, safeCount, safeRows);
@@ -997,6 +1065,50 @@ export const useProjectStore = create<ProjectStoreState>()(
             },
             clearDraftPatch(),
           );
+        },
+
+        optimizeNormalLoopInPlace: () => {
+          const { project } = get();
+          if (!project.normal) {
+            return { improved: false, isSeamless: false, matchedBefore: 0, matchedAfter: 0 };
+          }
+          const result = runOptimizeNormalLoopInPlace(project.normal, project.palette);
+          if (result.improved) {
+            updateProject(
+              (draft) => {
+                draft.normal = result.normal;
+                return draft;
+              },
+              clearDraftPatch(),
+            );
+          }
+          return {
+            improved: result.improved,
+            isSeamless: result.isSeamless,
+            matchedBefore: result.matchedBefore,
+            matchedAfter: result.matchedAfter,
+          };
+        },
+
+        closeNormalLoop: (strategy) => {
+          const { project } = get();
+          if (!project.normal) {
+            return { addedRows: 0, isSeamless: false };
+          }
+          const closed = buildNormalLoopClosure(project.normal, project.palette, strategy);
+          if (closed.addedRows > 0) {
+            updateProject(
+              (draft) => {
+                draft.normal = closed.normal;
+                return draft;
+              },
+              clearDraftPatch(),
+            );
+          }
+          return {
+            addedRows: closed.addedRows,
+            isSeamless: closed.isSeamless,
+          };
         },
 
         clearCurrentPattern: () => {
@@ -1145,6 +1257,16 @@ export const useProjectStore = create<ProjectStoreState>()(
         setShowLivePreview: (showLivePreview) => set({ showLivePreview }),
         toggleShowLivePreview: () =>
           set((state) => ({ showLivePreview: !state.showLivePreview })),
+        setSeamlessPreview: (seamlessPreview) => {
+          persistSeamlessPreview(seamlessPreview);
+          set({ seamlessPreview });
+        },
+        toggleSeamlessPreview: () => {
+          const next = !get().seamlessPreview;
+          persistSeamlessPreview(next);
+          set({ seamlessPreview: next });
+        },
+        setPreferSeamlessSolve: (preferSeamlessSolve) => set({ preferSeamlessSolve }),
         setHoveredStringIdx: (hoveredStringIdx) => set({ hoveredStringIdx }),
         clearError: () => set({ errorMessage: null }),
       };

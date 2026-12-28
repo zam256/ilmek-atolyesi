@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CircleDot, Columns2, Sparkles, Wand2, X } from 'lucide-react';
-import { useProjectStore } from '../../store/useProjectStore';
+import { getProjectRepeatCount, useProjectStore } from '../../store/useProjectStore';
 import { calculateAlphaYarn, computeAlphaPattern } from '../../core/alphaEngine';
-import { calculateNormalYarn, computeNormalPattern } from '../../core/normalEngine';
+import {
+  analyzeNormalLoop,
+  calculateNormalYarn,
+  computeNormalPattern,
+} from '../../core/normalEngine';
 import {
   getAlphaLayoutMetrics,
   getNormalLayoutMetrics,
@@ -11,7 +15,7 @@ import {
   renderRealisticBracelet,
 } from '../../core/canvasRenderer';
 
-const REPEAT_OPTIONS = [1, 2, 3] as const;
+const REPEAT_OPTIONS = [1, 2, 3, 4, 6] as const;
 type LivePreviewMode = 'bracelet' | 'diagram' | 'both';
 
 function syncCanvasDpr(
@@ -43,9 +47,10 @@ export function LivePreviewPanel() {
   const autoSolveNormalPixels = useProjectStore((s) => s.autoSolveNormalPixels);
   const setShowLivePreview = useProjectStore((s) => s.setShowLivePreview);
   const setActiveTab = useProjectStore((s) => s.setActiveTab);
+  const setRepeatCount = useProjectStore((s) => s.setRepeatCount);
 
   const [mode, setMode] = useState<LivePreviewMode>('both');
-  const [repeatCount, setRepeatCount] = useState<(typeof REPEAT_OPTIONS)[number]>(2);
+  const repeatCount = getProjectRepeatCount(project);
   const [showTassels, setShowTassels] = useState(true);
 
   const braceletBoxRef = useRef<HTMLDivElement>(null);
@@ -68,21 +73,26 @@ export function LivePreviewPanel() {
     return computeNormalPattern(project.normal, project.palette);
   }, [project.patternType, project.normal, project.palette]);
 
+  const normalLoop = useMemo(() => {
+    if (project.patternType !== 'normal' || !project.normal) return null;
+    return analyzeNormalLoop(project.normal, project.palette);
+  }, [project.patternType, project.normal, project.palette]);
+
   const kpis = useMemo(() => {
     if (project.patternType === 'alpha' && project.alpha) {
       const yarn = calculateAlphaYarn(project.alpha, project.palette);
-      const totalKnots = project.alpha.rows * project.alpha.cols;
+      const baseKnots = project.alpha.rows * project.alpha.cols;
       const totalMeters = yarn.reduce((acc, item) => acc + item.estimatedMeters, 0);
-      return { totalKnots, totalMeters };
+      return { baseKnots, totalKnots: baseKnots * repeatCount, totalMeters };
     }
     if (project.patternType === 'normal' && project.normal) {
       const yarn = calculateNormalYarn(project.normal, project.palette);
-      const totalKnots = project.normal.knots.reduce((acc, row) => acc + row.length, 0);
+      const baseKnots = project.normal.knots.reduce((acc, row) => acc + row.length, 0);
       const totalMeters = yarn.reduce((acc, item) => acc + item.estimatedMeters, 0);
-      return { totalKnots, totalMeters };
+      return { baseKnots, totalKnots: baseKnots * repeatCount, totalMeters };
     }
-    return { totalKnots: 0, totalMeters: 0 };
-  }, [project]);
+    return { baseKnots: 0, totalKnots: 0, totalMeters: 0 };
+  }, [project, repeatCount]);
 
   const activeMismatchCount = useMemo(() => {
     if (project.patternType !== 'normal' || !normalComp) return 0;
@@ -130,7 +140,8 @@ export function LivePreviewPanel() {
             const availH = Math.max(40, h - pad * 2);
 
             if (project.patternType === 'normal' && normalComp) {
-              const metrics = getNormalLayoutMetrics(normalComp.stringCount, normalComp.rows);
+              const totalRows = normalComp.rows * repeatCount;
+              const metrics = getNormalLayoutMetrics(normalComp.stringCount, totalRows);
               const scale = Math.min(availW / metrics.width, availH / metrics.height, 1);
               const tx = (w - metrics.width * scale) * 0.5;
               const ty = (h - metrics.height * scale) * 0.5;
@@ -143,6 +154,8 @@ export function LivePreviewPanel() {
                 showArrows,
                 showGrid: false,
                 realistic: false,
+                repeatCount,
+                ...(repeatCount > 1 ? { repeatBoundaryInterval: normalComp.rows } : {}),
                 showRowNumbers: true,
                 showStrandLabels: true,
                 background: 'transparent',
@@ -159,7 +172,8 @@ export function LivePreviewPanel() {
                   maxRightSlot = wt.tabSlot;
                 }
               }
-              const metrics = getAlphaLayoutMetrics(alphaComp.cols, alphaComp.rows, {
+              const totalRows = alphaComp.rows * repeatCount;
+              const metrics = getAlphaLayoutMetrics(alphaComp.cols, totalRows, {
                 padLeft: 72 + maxLeftSlot * 30,
                 padRight: 72 + maxRightSlot * 30,
               });
@@ -176,6 +190,8 @@ export function LivePreviewPanel() {
                 showArrows,
                 realistic: false,
                 diagramStyle: 'knots',
+                repeatCount,
+                ...(repeatCount > 1 ? { repeatBoundaryInterval: alphaComp.rows } : {}),
                 showRowNumbers: true,
                 showLegendLetters: false,
                 background: 'transparent',
@@ -371,42 +387,53 @@ export function LivePreviewPanel() {
           </button>
         </div>
 
-        {/* Mode-contextual compact pill controls */}
-        {mode !== 'diagram' ? (
-          <div className="flex items-center justify-between gap-1.5">
-            <div
-              className="flex items-center rounded-lg border p-0.5"
-              style={{
-                backgroundColor: 'var(--elevated)',
-                borderColor: 'var(--border)',
-              }}
-              role="group"
-              aria-label="Tekrar sayısı"
-            >
-              {REPEAT_OPTIONS.map((count) => {
-                const active = repeatCount === count;
-                return (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() => setRepeatCount(count)}
-                    aria-pressed={active}
-                    className="font-mono-num focus-ring cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors"
-                    style={
-                      active
-                        ? {
-                            backgroundColor: 'var(--amber)',
-                            color: 'var(--amber-ink)',
-                          }
-                        : { color: 'var(--muted)' }
-                    }
-                  >
-                    {count}x
-                  </button>
-                );
-              })}
-            </div>
+        {/* Shared repeat pill controls (applies to both diagram & realistic views) */}
+        <div className="flex items-center justify-between gap-1.5">
+          <div
+            className="flex items-center rounded-lg border p-0.5"
+            style={{
+              backgroundColor: 'var(--elevated)',
+              borderColor: 'var(--border)',
+            }}
+            role="group"
+            aria-label="Tekrar sayısı"
+          >
+            {REPEAT_OPTIONS.map((count) => {
+              const active = repeatCount === count;
+              return (
+                <button
+                  key={count}
+                  type="button"
+                  onClick={() => setRepeatCount(count)}
+                  aria-pressed={active}
+                  className="font-mono-num focus-ring cursor-pointer rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--amber)',
+                          color: 'var(--amber-ink)',
+                        }
+                      : { color: 'var(--muted)' }
+                  }
+                >
+                  {count}x
+                </button>
+              );
+            })}
+            {!(REPEAT_OPTIONS as readonly number[]).includes(repeatCount) && (
+              <span
+                className="font-mono-num rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+                style={{
+                  backgroundColor: 'var(--amber)',
+                  color: 'var(--amber-ink)',
+                }}
+              >
+                {repeatCount}x
+              </span>
+            )}
+          </div>
 
+          {mode !== 'diagram' ? (
             <button
               type="button"
               onClick={() => setShowTassels((prev) => !prev)}
@@ -429,28 +456,19 @@ export function LivePreviewPanel() {
               <Sparkles className="h-2.5 w-2.5" />
               Püskül
             </button>
-          </div>
-        ) : (
-          <div
-            className="flex items-center justify-between rounded-lg border px-2 py-1 text-[10px]"
-            style={{
-              backgroundColor: 'var(--elevated)',
-              borderColor: 'var(--border)',
-              color: 'var(--muted)',
-            }}
-          >
-            <span>
-              {project.patternType === 'normal'
-                ? `${normalComp?.stringCount ?? 0} ip · ${normalComp?.rows ?? 0} satır`
-                : `${alphaComp?.cols ?? 0}×${alphaComp?.rows ?? 0} düğüm`}
+          ) : project.patternType === 'normal' && normalLoop ? (
+            <span
+              className="text-[10px] font-semibold"
+              style={{ color: normalLoop.isSeamless ? 'var(--amber-text)' : 'var(--petrol-ink)' }}
+            >
+              {normalLoop.isSeamless
+                ? 'Kesintisiz ✓'
+                : normalLoop.cycleCount && normalLoop.cycleCount > 1
+                  ? `${normalLoop.cycleCount}x Döngü`
+                  : 'Döngü Açık'}
             </span>
-            {project.patternType === 'normal' && normalComp?.isRepeating && (
-              <span style={{ color: 'var(--amber-text)' }} className="font-semibold">
-                Tekrarlı ✓
-              </span>
-            )}
-          </div>
-        )}
+          ) : null}
+        </div>
       </div>
 
       {/* Live canvas viewport(s) */}
@@ -579,13 +597,18 @@ export function LivePreviewPanel() {
               className="text-[9px] font-medium uppercase tracking-wide"
               style={{ color: 'var(--muted-soft)' }}
             >
-              Düğüm
+              Düğüm ({repeatCount}x)
             </div>
             <div
               className="font-mono-num text-xs font-semibold leading-tight"
               style={{ color: 'var(--text-bright)' }}
             >
               {kpis.totalKnots}
+              {repeatCount > 1 && (
+                <span className="ml-1 text-[9px] font-normal" style={{ color: 'var(--muted-soft)' }}>
+                  ({kpis.baseKnots})
+                </span>
+              )}
             </div>
           </div>
 

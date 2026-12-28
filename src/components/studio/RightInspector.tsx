@@ -1,18 +1,28 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Diamond,
-  Info,
+  Eye,
+  GitMerge,
+  Minus,
   Pencil,
   Plus,
+  Repeat,
+  RotateCcw,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
-import { useProjectStore } from '../../store/useProjectStore';
+import { getProjectRepeatCount, useProjectStore } from '../../store/useProjectStore';
 import { CURATED_PALETTES, getSwatchLetter } from '../../data/palettes';
-import { computeNormalPattern } from '../../core/normalEngine';
+import {
+  analyzeNormalLoop,
+  buildNormalLoopClosure,
+  computeNormalPattern,
+} from '../../core/normalEngine';
 
 function contrastText(hex: string): string {
   const clean = hex.replace('#', '');
@@ -27,12 +37,18 @@ function contrastText(hex: string): string {
 export function RightInspector() {
   const project = useProjectStore((s) => s.project);
   const activeColorId = useProjectStore((s) => s.activeColorId);
+  const seamlessPreview = useProjectStore((s) => s.seamlessPreview);
 
   const setActiveColorId = useProjectStore((s) => s.setActiveColorId);
+  const setRepeatCount = useProjectStore((s) => s.setRepeatCount);
+  const toggleSeamlessPreview = useProjectStore((s) => s.toggleSeamlessPreview);
   const resizeAlpha = useProjectStore((s) => s.resizeAlpha);
   const setAlphaBaseColor = useProjectStore((s) => s.setAlphaBaseColor);
+  const padAlphaToEvenRows = useProjectStore((s) => s.padAlphaToEvenRows);
   const resizeNormal = useProjectStore((s) => s.resizeNormal);
   const applyNormalSymmetry = useProjectStore((s) => s.applyNormalSymmetry);
+  const optimizeNormalLoopInPlace = useProjectStore((s) => s.optimizeNormalLoopInPlace);
+  const closeNormalLoop = useProjectStore((s) => s.closeNormalLoop);
   const clearCurrentPattern = useProjectStore((s) => s.clearCurrentPattern);
   const addSwatch = useProjectStore((s) => s.addSwatch);
   const updateSwatch = useProjectStore((s) => s.updateSwatch);
@@ -43,11 +59,41 @@ export function RightInspector() {
   const [editingSwatchId, setEditingSwatchId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [selectedPresetId, setSelectedPresetId] = useState('kehribar-petrol');
+  const [loopFeedback, setLoopFeedback] = useState<string | null>(null);
+
+  const repeatCount = getProjectRepeatCount(project);
 
   const normalComp = useMemo(() => {
     if (project.patternType !== 'normal' || !project.normal) return null;
     return computeNormalPattern(project.normal, project.palette);
   }, [project.patternType, project.normal, project.palette]);
+
+  const normalLoop = useMemo(() => {
+    if (project.patternType !== 'normal' || !project.normal) return null;
+    return analyzeNormalLoop(project.normal, project.palette);
+  }, [project.patternType, project.normal, project.palette]);
+
+  const bridgePreview = useMemo(() => {
+    if (project.patternType !== 'normal' || !project.normal || !normalLoop || normalLoop.isSeamless) {
+      return null;
+    }
+    return buildNormalLoopClosure(project.normal, project.palette, 'bridge');
+  }, [project.patternType, project.normal, project.palette, normalLoop]);
+
+  const mirrorPreview = useMemo(() => {
+    if (project.patternType !== 'normal' || !project.normal || !normalLoop || normalLoop.isSeamless) {
+      return null;
+    }
+    return buildNormalLoopClosure(project.normal, project.palette, 'mirror');
+  }, [project.patternType, project.normal, project.palette, normalLoop]);
+
+  const swatchById = useMemo(() => {
+    const map = new Map<string, { hex: string; label: string }>();
+    project.palette.forEach((s, i) => {
+      map.set(s.id, { hex: s.hex, label: s.label ?? getSwatchLetter(i) });
+    });
+    return map;
+  }, [project.palette]);
 
   const totalKnots = useMemo(() => {
     if (project.patternType === 'normal' && normalComp) {
@@ -220,7 +266,7 @@ export function RightInspector() {
                 <input
                   type="range"
                   min={4}
-                  max={60}
+                  max={Math.max(60, project.normal.rows)}
                   value={project.normal.rows}
                   onChange={(e) =>
                     resizeNormal(project.normal!.stringCount, Number(e.target.value))
@@ -460,13 +506,384 @@ export function RightInspector() {
           })()}
         </section>
 
-        {/* 3. Moda Özel Yardımcılar */}
+        {/* 3. Tekrar ve Kesintisiz Döngü */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h3
+              className="font-display flex items-center gap-1.5 text-[11px] font-semibold tracking-wide uppercase"
+              style={{ color: 'var(--muted)' }}
+            >
+              <Repeat className="h-3 w-3" />
+              Tekrar & Döngü
+            </h3>
+            <span
+              className="font-mono-num text-[11px] font-semibold"
+              style={{ color: 'var(--amber-text)' }}
+            >
+              {repeatCount}x
+            </span>
+          </div>
+
+          <div
+            className="space-y-2.5 rounded-xl border p-2.5"
+            style={{ backgroundColor: 'var(--elevated)', borderColor: 'var(--border)' }}
+          >
+            {/* Repeat count stepper + quick chips */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={repeatCount <= 1}
+                onClick={() => setRepeatCount(repeatCount - 1)}
+                aria-label="Tekrar sayısını azalt"
+                className="focus-ring flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors hover:bg-[var(--elevated-hover)] disabled:opacity-35"
+                style={{ borderColor: 'var(--border)', backgroundColor: 'var(--panel)' }}
+              >
+                <Minus className="h-3 w-3" />
+              </button>
+              <div className="grid flex-1 grid-cols-6 gap-1">
+                {[1, 2, 3, 4, 6, 8].map((n) => {
+                  const active = repeatCount === n;
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setRepeatCount(n)}
+                      className="focus-ring font-mono-num cursor-pointer rounded-md py-1 text-[10px] font-semibold transition-colors"
+                      style={
+                        active
+                          ? { backgroundColor: 'var(--amber)', color: 'var(--amber-ink)' }
+                          : {
+                              backgroundColor: 'var(--panel)',
+                              color: 'var(--muted)',
+                              border: '1px solid var(--border)',
+                            }
+                      }
+                    >
+                      {n}x
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                disabled={repeatCount >= 12}
+                onClick={() => setRepeatCount(repeatCount + 1)}
+                aria-label="Tekrar sayısını artır"
+                className="focus-ring flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition-colors hover:bg-[var(--elevated-hover)] disabled:opacity-35"
+                style={{ borderColor: 'var(--border)', backgroundColor: 'var(--panel)' }}
+              >
+                <Plus className="h-3 w-3" />
+              </button>
+            </div>
+            <p className="text-[10px] leading-snug" style={{ color: 'var(--muted-soft)' }}>
+              Şablon uzunluğunu değiştirmeden tekrar sayısını ayarlar.
+            </p>
+
+            {/* Ghost continuation seam preview toggle */}
+            <button
+              type="button"
+              onClick={toggleSeamlessPreview}
+              aria-pressed={seamlessPreview}
+              className="focus-ring flex w-full cursor-pointer items-center justify-between rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors"
+              style={
+                seamlessPreview
+                  ? {
+                      backgroundColor: 'var(--amber-surface)',
+                      borderColor: 'var(--border-amber)',
+                      color: 'var(--amber-text)',
+                    }
+                  : {
+                      backgroundColor: 'var(--panel)',
+                      borderColor: 'var(--border)',
+                      color: 'var(--text)',
+                    }
+              }
+            >
+              <span className="flex items-center gap-1.5">
+                <Eye className="h-3.5 w-3.5" />
+                Devam Örgüsünü Göster
+              </span>
+              <span className="font-mono-num text-[10px] font-semibold uppercase">
+                {seamlessPreview ? 'Açık' : 'Kapalı'}
+              </span>
+            </button>
+
+            {/* Mode-specific live loop diagnostics & non-destructive closure tools */}
+            {project.patternType === 'alpha' && project.alpha ? (
+              project.alpha.rows % 2 === 0 ? (
+                <div
+                  className="flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[11px]"
+                  style={{
+                    backgroundColor: 'var(--amber-surface)',
+                    borderColor: 'var(--border-amber)',
+                    color: 'var(--amber-text)',
+                  }}
+                >
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <div className="leading-snug">
+                    <div className="font-semibold">Kesintisiz Tekrar ✓</div>
+                    <div className="text-[10px] opacity-85">
+                      Atkı yönü başa sararken korunur.
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div
+                    className="flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[11px]"
+                    style={{
+                      backgroundColor: 'var(--danger-surface)',
+                      borderColor: 'var(--danger)',
+                      color: 'var(--danger)',
+                    }}
+                  >
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <div className="leading-snug">
+                      <div className="font-semibold">Tek satır ({project.alpha.rows})</div>
+                      <div className="text-[10px] opacity-90">
+                        2. tekrarda atkı yönü ters döner.
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      padAlphaToEvenRows();
+                      setLoopFeedback('1 zemin satırı eklendi — atkı yönü eşitlendi.');
+                    }}
+                    className="focus-ring flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:brightness-110"
+                    style={{
+                      backgroundColor: 'var(--petrol)',
+                      borderColor: 'var(--petrol-border)',
+                      color: 'var(--petrol-text-on)',
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    +1 Zemin Satırı Ekle
+                  </button>
+                </div>
+              )
+            ) : project.normal && normalLoop ? (
+              <div className="space-y-2">
+                <div
+                  className="flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[11px]"
+                  style={
+                    normalLoop.isSeamless
+                      ? {
+                          backgroundColor: 'var(--amber-surface)',
+                          borderColor: 'var(--border-amber)',
+                          color: 'var(--amber-text)',
+                        }
+                      : {
+                          backgroundColor: 'var(--petrol-surface)',
+                          borderColor: 'var(--petrol-border)',
+                          color: 'var(--petrol-ink)',
+                        }
+                  }
+                >
+                  {normalLoop.isSeamless ? (
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <div className="min-w-0 leading-snug">
+                    <div className="font-semibold">
+                      {normalLoop.isSeamless
+                        ? 'Kesintisiz Döngü ✓'
+                        : !normalLoop.hasEvenRows
+                          ? `Tek Satır (${project.normal.rows}) — Kayma Riski`
+                          : normalLoop.cycleCount && normalLoop.cycleCount > 1
+                            ? `${normalLoop.cycleCount} Tekrarda Başa Dönüyor`
+                            : `İp Sırası Değişiyor (${normalLoop.matchedStrandCount}/${normalLoop.totalStrandCount})`}
+                    </div>
+                    <div className="text-[10px] opacity-85">
+                      {normalLoop.isSeamless
+                        ? 'Son ip sırası başlangıçla birebir eşleşiyor.'
+                        : !normalLoop.hasEvenRows
+                          ? 'Başa sararken parite kaymaması için çift satır gerekir.'
+                          : normalLoop.cycleCount && normalLoop.cycleCount > 1
+                            ? `İlk tekrar sonunda ipler farklı, ${normalLoop.cycleCount}x sonrası hizalanır.`
+                            : 'Çiziminizi silmeden aşağıdaki araçlarla döngüyü kapatabilirsiniz.'}
+                    </div>
+                  </div>
+                </div>
+
+                {normalLoop.cycleCount && normalLoop.cycleCount > 1 && !normalLoop.isSeamless && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRepeatCount(normalLoop.cycleCount!);
+                      setLoopFeedback(`Tekrar sayısı ${normalLoop.cycleCount}x olarak ayarlandı.`);
+                    }}
+                    className="focus-ring flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:bg-[var(--elevated-hover)]"
+                    style={{
+                      backgroundColor: 'var(--amber-surface)',
+                      borderColor: 'var(--border-amber)',
+                      color: 'var(--amber-text)',
+                    }}
+                  >
+                    <Repeat className="h-3 w-3" />
+                    Tekrarı {normalLoop.cycleCount}x Yap
+                  </button>
+                )}
+
+                {/* Compact start vs end strand comparison strip */}
+                {!normalLoop.isSeamless && (
+                  <div
+                    className="space-y-1.5 rounded-lg border px-2 py-1.5"
+                    style={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)' }}
+                  >
+                    <div className="flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-wide" style={{ color: 'var(--muted-soft)' }}>
+                      <span>Başlangıç</span>
+                      <span>Bitiş ({normalLoop.matchedStrandCount}/{normalLoop.totalStrandCount})</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {normalLoop.initialStrings.map((colorId, idx) => {
+                        const startSw = swatchById.get(colorId);
+                        const endSw = swatchById.get(normalLoop.finalStrings[idx]);
+                        const mismatch = normalLoop.finalStrings[idx] !== colorId;
+                        return (
+                          <div
+                            key={idx}
+                            title={`Sütun ${idx + 1}: ${startSw?.label ?? '?'} → ${endSw?.label ?? '?'}${mismatch ? ' (farklı)' : ''}`}
+                            className="flex flex-col items-center gap-0.5 rounded px-0.5 py-0.5"
+                            style={
+                              mismatch
+                                ? {
+                                    outline: '1px solid var(--danger)',
+                                    backgroundColor: 'var(--danger-surface)',
+                                  }
+                                : undefined
+                            }
+                          >
+                            <span
+                              className="h-2.5 w-2.5 rounded-full border"
+                              style={{
+                                backgroundColor: startSw?.hex ?? '#F2A900',
+                                borderColor: 'rgba(31, 23, 16, 0.25)',
+                              }}
+                            />
+                            <span
+                              className="h-2.5 w-2.5 rounded-full border"
+                              style={{
+                                backgroundColor: endSw?.hex ?? '#F2A900',
+                                borderColor: mismatch ? 'var(--danger)' : 'rgba(31, 23, 16, 0.25)',
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Non-destructive loop closure buttons */}
+                {!normalLoop.isSeamless && (
+                  <div className="space-y-1.5">
+                    {normalLoop.hasEvenRows && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = optimizeNormalLoopInPlace();
+                          if (res.isSeamless) {
+                            setLoopFeedback('Düğüm yönleri eşitlendi — kesintisiz döngü sağlandı!');
+                          } else if (res.improved) {
+                            setLoopFeedback(
+                              `Eşleşen ip ${res.matchedBefore} → ${res.matchedAfter} arttı. Kalanlar için geçiş ekleyebilirsiniz.`,
+                            );
+                          } else {
+                            setLoopFeedback(
+                              'Uzunluğu sabit tutarak daha fazla eşleşemedi; geçiş veya ayna kapanış kullanın.',
+                            );
+                          }
+                        }}
+                        className="focus-ring flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:brightness-110"
+                        style={{
+                          backgroundColor: 'var(--amber)',
+                          borderColor: 'var(--border-amber)',
+                          color: 'var(--amber-ink)',
+                        }}
+                      >
+                        <Wand2 className="h-3.5 w-3.5" />
+                        Düğüm Eşitle (Uzunluk Sabit)
+                      </button>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = closeNormalLoop('bridge');
+                          setLoopFeedback(
+                            res.isSeamless
+                              ? `+${res.addedRows} geçiş satırıyla döngü kapatıldı ✓`
+                              : `+${res.addedRows} satır eklendi.`,
+                          );
+                        }}
+                        className="focus-ring flex cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[10.5px] font-semibold transition-colors hover:bg-[var(--elevated-hover)]"
+                        style={{
+                          backgroundColor: 'var(--panel)',
+                          borderColor: 'var(--petrol-border)',
+                          color: 'var(--petrol-ink)',
+                        }}
+                      >
+                        <GitMerge className="h-3 w-3 shrink-0" />
+                        <span className="truncate">
+                          Geçiş (+{bridgePreview?.addedRows ?? 0})
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const res = closeNormalLoop('mirror');
+                          setLoopFeedback(
+                            res.isSeamless
+                              ? `+${res.addedRows} ayna satırıyla döngü kapatıldı ✓`
+                              : `+${res.addedRows} ayna satırı eklendi.`,
+                          );
+                        }}
+                        className="focus-ring flex cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[10.5px] font-semibold transition-colors hover:bg-[var(--elevated-hover)]"
+                        style={{
+                          backgroundColor: 'var(--panel)',
+                          borderColor: 'var(--border-strong)',
+                          color: 'var(--text-bright)',
+                        }}
+                      >
+                        <RotateCcw className="h-3 w-3 shrink-0" />
+                        <span className="truncate">
+                          Ayna (+{mirrorPreview?.addedRows ?? 0})
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {loopFeedback && (
+                  <div
+                    role="status"
+                    className="rounded-lg border px-2 py-1.5 text-[10px] leading-snug"
+                    style={{
+                      backgroundColor: 'var(--panel)',
+                      borderColor: 'var(--border)',
+                      color: 'var(--text)',
+                    }}
+                  >
+                    {loopFeedback}
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        {/* 4. Moda Özel Yardımcılar */}
         <section className="space-y-2.5">
           <h3
             className="font-display text-[11px] font-semibold tracking-wide uppercase"
             style={{ color: 'var(--muted)' }}
           >
-            {project.patternType === 'alpha' ? 'Alpha Yardımcıları' : 'Normal Yardımcıları'}
+            {project.patternType === 'alpha' ? 'Alpha Yardımcıları' : 'Hazır Simetri Şablonları'}
           </h3>
 
           {project.patternType === 'alpha' && project.alpha ? (
@@ -502,42 +919,6 @@ export function RightInspector() {
             </div>
           ) : project.normal ? (
             <div className="space-y-2.5">
-              {/* Repeat compatibility badge */}
-              <div
-                className="flex items-start gap-2 rounded-xl border px-2.5 py-2 text-xs"
-                style={
-                  normalComp?.isRepeating
-                    ? {
-                        backgroundColor: 'var(--amber-surface)',
-                        borderColor: 'var(--border-amber)',
-                        color: 'var(--amber-text)',
-                      }
-                    : {
-                        backgroundColor: 'var(--petrol-surface)',
-                        borderColor: 'var(--petrol-border)',
-                        color: 'var(--petrol-ink)',
-                      }
-                }
-              >
-                {normalComp?.isRepeating ? (
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                ) : (
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                )}
-                <div className="leading-snug">
-                  <div className="font-semibold">
-                    {normalComp?.isRepeating
-                      ? 'Tekrarlıyor ✓'
-                      : 'İp sırası değişiyor'}
-                  </div>
-                  <div className="text-[11px] opacity-85">
-                    {normalComp?.isRepeating
-                      ? 'Son ip dizilimi başlangıçla birebir eşleşiyor.'
-                      : 'Tekrarlı bileklik için simetri ayarlayabilirsiniz.'}
-                  </div>
-                </div>
-              </div>
-
               {/* Symmetry generator buttons */}
               <div className="grid grid-cols-2 gap-1.5">
                 <button

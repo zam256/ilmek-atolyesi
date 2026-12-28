@@ -235,7 +235,7 @@ function getNormalKnotPosition(
 export const renderAnimationFrame: RenderAnimationFrameFn = (ctx, options) => {
   const { project, exportOptions } = options;
   const { width, height, theme, mode, realistic } = exportOptions;
-  const repeatCount = Math.max(1, Math.min(4, Math.round(exportOptions.repeatCount || 1)));
+  const repeatCount = Math.max(1, Math.min(8, Math.round(exportOptions.repeatCount || 1)));
   const rawProgress = clamp01(options.progress);
   const colors = getStageColors(theme);
 

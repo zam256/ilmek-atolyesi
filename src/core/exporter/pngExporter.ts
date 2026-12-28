@@ -497,7 +497,7 @@ export const exportHighResPng: ExportHighResPngFn = async (
   onProgress?.(0.08, 'Şablon hesaplanıyor...');
 
   const scale = options.scale;
-  const repeatCount = Math.max(1, Math.min(4, Math.round(options.repeatCount || 1)));
+  const repeatCount = Math.max(1, Math.min(8, Math.round(options.repeatCount || 1)));
   const sheetPalette = resolveSheetPalette(options.background, options.theme);
   const padX = 36;
   const padY = 32;
@@ -524,6 +524,7 @@ export const exportHighResPng: ExportHighResPngFn = async (
         showArrows: options.includeArrows,
         realistic: options.realistic,
         repeatCount,
+        ...(repeatCount > 1 ? { repeatBoundaryInterval: computation.rows } : {}),
         cellSize: baseCellSize,
         showRowNumbers: true,
         showLegendLetters: options.includeLegend,
@@ -548,6 +549,7 @@ export const exportHighResPng: ExportHighResPngFn = async (
         showGrid: options.includeGrid,
         realistic: options.realistic,
         repeatCount,
+        ...(repeatCount > 1 ? { repeatBoundaryInterval: computation.rows } : {}),
         cellW,
         cellH,
         showRowNumbers: true,

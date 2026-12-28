@@ -27,7 +27,7 @@ import {
   exportHighResPng,
 } from '../../core/exporter/pngExporter';
 import { exportVectorSvg } from '../../core/exporter/svgExporter';
-import { useProjectStore } from '../../store/useProjectStore';
+import { getProjectRepeatCount, useProjectStore } from '../../store/useProjectStore';
 import type {
   ExportAnimationMode,
   ExportAnimationOptions,
@@ -175,14 +175,21 @@ export const ExportStudio: React.FC = () => {
   const [includeArrows, setIncludeArrows] = useState(true);
   const [includeLegend, setIncludeLegend] = useState(true);
   const [staticRealistic, setStaticRealistic] = useState(false);
-  const [staticRepeat, setStaticRepeat] = useState(1);
+  const projectRepeat = Math.min(8, getProjectRepeatCount(project));
+  const [staticRepeat, setStaticRepeat] = useState(projectRepeat);
 
   // Animation export options
   const [animMode, setAnimMode] = useState<ExportAnimationMode>('row-by-row');
   const [fps, setFps] = useState(18);
   const [durationSeconds, setDurationSeconds] = useState(4);
   const [resolutionId, setResolutionId] = useState<ResolutionPresetId>('720p');
-  const [animRepeat, setAnimRepeat] = useState(1);
+  const [animRepeat, setAnimRepeat] = useState(projectRepeat);
+
+  useEffect(() => {
+    const synced = Math.min(8, getProjectRepeatCount(project));
+    setStaticRepeat(synced);
+    setAnimRepeat(synced);
+  }, [project.id, project.repeatCount]);
   const [animQuality, setAnimQuality] =
     useState<ExportAnimationOptions['quality']>('standard');
   const [animRealistic, setAnimRealistic] = useState(false);
@@ -689,8 +696,8 @@ export const ExportStudio: React.FC = () => {
                   {staticRepeat}x
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                {[1, 2, 3, 4].map((n) => {
+              <div className="grid grid-cols-6 gap-1.5">
+                {[1, 2, 3, 4, 6, 8].map((n) => {
                   const active = staticRepeat === n;
                   return (
                     <button
@@ -1026,15 +1033,15 @@ export const ExportStudio: React.FC = () => {
                   <span className="block text-xs font-medium text-[var(--text)]">
                     Tekrar
                   </span>
-                  <div className="grid grid-cols-4 gap-1">
-                    {[1, 2, 3, 4].map((n) => {
+                  <div className="grid grid-cols-3 gap-1">
+                    {[1, 2, 3, 4, 6, 8].map((n) => {
                       const active = animRepeat === n;
                       return (
                         <button
                           key={n}
                           type="button"
                           onClick={() => setAnimRepeat(n)}
-                          className="focus-ring font-mono-num rounded-lg py-2 text-[11px] font-semibold transition-all"
+                          className="focus-ring font-mono-num rounded-lg py-1.5 text-[11px] font-semibold transition-all"
                           style={{
                             backgroundColor: active
                               ? 'var(--amber-surface-strong)'

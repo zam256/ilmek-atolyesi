@@ -4,13 +4,12 @@ import type {
   ColorSwatch,
   NormalComputation,
   NormalKnotType,
-  NormalPatternData,
   YarnRequirement,
 } from '../types/bracelet';
 import { computeAlphaPattern } from './alphaEngine';
 import { expandAlphaComputation } from './canvasRenderer';
 import type { GeneratePatternSvgOptions } from './contracts';
-import { computeNormalPattern } from './normalEngine';
+import { computeNormalPattern, expandNormalPattern } from './normalEngine';
 import { getContrastArrowColor } from './yarnShader';
 
 function alphaHorizontalArrowSvgPath(
@@ -123,19 +122,8 @@ function expandNormalForSvg(
 ): NormalComputation | null {
   if (!project.normal) return null;
   const safeRepeats = Math.max(1, Math.min(8, Math.floor(repeatCount)));
-  const knots: NormalKnotType[][] = [];
-  for (let rep = 0; rep < safeRepeats; rep += 1) {
-    for (let r = 0; r < project.normal.rows; r += 1) {
-      knots.push((project.normal.knots[r] ?? []).slice());
-    }
-  }
-  const expanded: NormalPatternData = {
-    stringCount: project.normal.stringCount,
-    rows: project.normal.rows * safeRepeats,
-    initialStrings: project.normal.initialStrings.slice(),
-    knots,
-  };
-  return computeNormalPattern(expanded, project.palette);
+  const { pattern } = expandNormalPattern(project.normal, safeRepeats);
+  return computeNormalPattern(pattern, project.palette);
 }
 
 function knotArrowSvgPaths(
@@ -426,6 +414,23 @@ export function generatePatternSvg(
       }
     }
 
+    const normalInterval =
+      options.repeatBoundaryInterval ?? (repeatCount > 1 ? project.normal.rows : 0);
+    if (normalInterval > 0 && comp.rows > normalInterval) {
+      const bx1 = offsetX + gridLeft - cellW * 0.62;
+      const bx2 = offsetX + gridLeft + spanW + cellW * 0.62;
+      for (let r = normalInterval; r < comp.rows; r += normalInterval) {
+        const seamY = gridTop + (r - 0.5) * cellH;
+        const repNum = Math.floor(r / normalInterval) + 1;
+        layers.push(
+          `<line x1="${bx1.toFixed(2)}" y1="${seamY.toFixed(2)}" x2="${bx2.toFixed(2)}" y2="${seamY.toFixed(2)}" stroke="${tokens.accent}" stroke-width="1.5" stroke-dasharray="5 4" stroke-opacity="0.82"/>`,
+        );
+        layers.push(
+          `<text x="${bx2.toFixed(2)}" y="${(seamY - 5).toFixed(2)}" text-anchor="end" fill="${tokens.accent}" font-size="9.5" font-weight="700" font-family="JetBrains Mono, monospace">↻ Tekrar ${repNum}</text>`,
+        );
+      }
+    }
+
     if (legendRes.svg) layers.push(legendRes.svg);
 
     return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(totalW)}" height="${Math.ceil(totalH)}" viewBox="0 0 ${Math.ceil(totalW)} ${Math.ceil(totalH)}" role="img" aria-label="${escapeXml(project.title)}">\n  ${layers.join('\n  ')}\n</svg>`;
@@ -434,7 +439,7 @@ export function generatePatternSvg(
   // Alpha mode SVG — BraceletBook Alpha Knot & String Diagram
   if (!project.alpha) return '';
   const baseComp = computeAlphaPattern(project.alpha, project.palette);
-  const safeRepeats = Math.max(1, Math.min(6, Math.floor(repeatCount)));
+  const safeRepeats = Math.max(1, Math.min(8, Math.floor(repeatCount)));
   const comp = expandAlphaComputation(baseComp, project.palette, safeRepeats);
   const totalRows = comp.rows;
   const cols = comp.cols;
@@ -626,6 +631,23 @@ export function generatePatternSvg(
           `<text x="${cx.toFixed(2)}" y="${(cy + 3.5).toFixed(2)}" text-anchor="middle" fill="${ink}" font-size="9.5" font-weight="700" font-family="Space Grotesk, sans-serif">${escapeXml(letter)}</text>`,
         );
       }
+    }
+  }
+
+  const alphaInterval =
+    options.repeatBoundaryInterval ?? (safeRepeats > 1 ? project.alpha.rows : 0);
+  if (alphaInterval > 0 && totalRows > alphaInterval) {
+    const bx1 = gridLeft - 12;
+    const bx2 = gridLeft + gridW + 12;
+    for (let r = alphaInterval; r < totalRows; r += alphaInterval) {
+      const seamY = gridTop + r * cellH;
+      const repNum = Math.floor(r / alphaInterval) + 1;
+      layers.push(
+        `<line x1="${bx1.toFixed(2)}" y1="${seamY.toFixed(2)}" x2="${bx2.toFixed(2)}" y2="${seamY.toFixed(2)}" stroke="${tokens.accent}" stroke-width="1.5" stroke-dasharray="5 4" stroke-opacity="0.82"/>`,
+      );
+      layers.push(
+        `<text x="${bx2.toFixed(2)}" y="${(seamY - 5).toFixed(2)}" text-anchor="end" fill="${tokens.accent}" font-size="9.5" font-weight="700" font-family="JetBrains Mono, monospace">↻ Tekrar ${repNum}</text>`,
+      );
     }
   }
 

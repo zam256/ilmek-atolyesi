@@ -12,7 +12,6 @@ import type {
   NormalHitResult,
   NormalKnotType,
   NormalLayoutMetrics,
-  NormalPatternData,
   ThemeMode,
 } from '../types/bracelet';
 import { buildAlphaWeftThreads, computeAlphaPattern } from './alphaEngine';
@@ -23,7 +22,7 @@ import type {
   RenderNormalDiagramOptions,
   RenderRealisticBraceletOptions,
 } from './contracts';
-import { computeNormalPattern } from './normalEngine';
+import { computeNormalPattern, expandNormalPattern } from './normalEngine';
 import {
   drawRealisticAlphaKnot,
   drawRealisticNormalKnot,
@@ -132,23 +131,57 @@ function expandNormalComputation(
   const safeRepeats = Math.max(1, Math.min(12, Math.floor(repeatCount)));
   if (safeRepeats <= 1 || computation.rows <= 0) return computation;
 
-  const baseKnots: NormalKnotType[][] = computation.knots.map((row) =>
-    row.map((k) => k.knotType),
-  );
-  const repeatedKnots: NormalKnotType[][] = [];
-  for (let rep = 0; rep < safeRepeats; rep += 1) {
-    for (let r = 0; r < baseKnots.length; r += 1) {
-      repeatedKnots.push(baseKnots[r].slice());
-    }
-  }
-
-  const expanded: NormalPatternData = {
+  const basePattern = {
     stringCount: computation.stringCount,
-    rows: computation.rows * safeRepeats,
+    rows: computation.rows,
     initialStrings: computation.initialStrings.slice(),
-    knots: repeatedKnots,
+    knots: computation.knots.map((row) => row.map((k) => k.knotType)),
   };
-  return computeNormalPattern(expanded, palette);
+  const { pattern } = expandNormalPattern(basePattern, safeRepeats);
+  return computeNormalPattern(pattern, palette);
+}
+
+function drawRepeatBoundaryLine(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  x2: number,
+  y: number,
+  repeatNumber: number,
+  tokens: PaletteThemeTokens,
+  labelAlignRightX?: number,
+): void {
+  ctx.save();
+  ctx.strokeStyle = tokens.accent;
+  ctx.globalAlpha = 0.78;
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(x1, y);
+  ctx.lineTo(x2, y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const label = `↻ Tekrar ${repeatNumber}`;
+  ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
+  const tw = ctx.measureText(label).width;
+  const pillW = tw + 10;
+  const pillH = 15;
+  const pillX = (labelAlignRightX ?? x2) - pillW;
+  const pillY = y - pillH * 0.5;
+
+  ctx.globalAlpha = 0.94;
+  ctx.fillStyle = tokens.bg === 'transparent' ? '#161412' : tokens.bg;
+  drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 999);
+  ctx.fill();
+  ctx.strokeStyle = tokens.accent;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = tokens.accent;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, pillX + pillW * 0.5, y + 0.5);
+  ctx.restore();
 }
 
 /* ============================================================================
@@ -773,6 +806,18 @@ export function renderNormalDiagram(
       }
 
       ctx.restore();
+    }
+  }
+
+  // Repeat boundary markers (drawn clearly above strings and knots)
+  const repeatInterval = options.repeatBoundaryInterval ?? 0;
+  if (repeatInterval > 0 && activeComputation.rows > repeatInterval) {
+    const x1 = metrics.gridLeft - metrics.cellW * 0.62;
+    const x2 =
+      metrics.gridLeft + (activeComputation.stringCount - 1) * metrics.cellW + metrics.cellW * 0.62;
+    for (let r = repeatInterval; r < activeComputation.rows; r += repeatInterval) {
+      const seamY = metrics.gridTop + (r - 0.5) * metrics.cellH;
+      drawRepeatBoundaryLine(ctx, x1, x2, seamY, Math.floor(r / repeatInterval) + 1, tokens);
     }
   }
 
@@ -1442,6 +1487,21 @@ function renderAlphaPixelGrid(
     ctx.restore();
   }
 
+  const repeatInterval = options.repeatBoundaryInterval ?? 0;
+  if (repeatInterval > 0 && totalRows > repeatInterval) {
+    for (let r = repeatInterval; r < totalRows; r += repeatInterval) {
+      const seamY = metrics.gridTop + r * metrics.cellH;
+      drawRepeatBoundaryLine(
+        ctx,
+        metrics.gridLeft - 10,
+        metrics.gridLeft + metrics.gridW + 10,
+        seamY,
+        Math.floor(r / repeatInterval) + 1,
+        tokens,
+      );
+    }
+  }
+
   return metrics;
 }
 
@@ -1451,7 +1511,7 @@ export function renderAlphaGrid(
   palette: ColorSwatch[],
   options: RenderAlphaGridOptions,
 ): AlphaLayoutMetrics {
-  const repeatCount = Math.max(1, Math.min(8, Math.floor(options.repeatCount ?? 1)));
+  const repeatCount = Math.max(1, Math.min(12, Math.floor(options.repeatCount ?? 1)));
   const activeComputation = expandAlphaComputation(computation, palette, repeatCount);
   const tokens = getThemeTokens(options.theme, options.background);
   const effectiveDark =
@@ -1951,6 +2011,21 @@ export function renderAlphaGrid(
     ctx.restore();
   }
 
+  const repeatInterval = options.repeatBoundaryInterval ?? 0;
+  if (repeatInterval > 0 && totalRows > repeatInterval) {
+    for (let r = repeatInterval; r < totalRows; r += repeatInterval) {
+      const seamY = metrics.gridTop + r * metrics.cellH;
+      drawRepeatBoundaryLine(
+        ctx,
+        metrics.gridLeft - 12,
+        metrics.gridLeft + metrics.gridW + 12,
+        seamY,
+        Math.floor(r / repeatInterval) + 1,
+        tokens,
+      );
+    }
+  }
+
   ctx.restore();
   return metrics;
 }
@@ -2039,7 +2114,7 @@ export function renderRealisticBracelet(
   const showTassels = options.showTassels !== false;
   const showShadow = options.showShadow !== false;
   const showBackdrop = options.showBackdrop !== false;
-  const repeatCount = Math.max(1, Math.min(8, Math.floor(options.repeatCount ?? 3)));
+  const repeatCount = Math.max(1, Math.min(12, Math.floor(options.repeatCount ?? 3)));
   const revealProgress = Math.max(0, Math.min(1, options.revealProgress ?? 1));
   const tiltAngle = options.tiltAngle ?? 0;
   const scrollOffsetY = options.scrollOffsetY ?? 0;

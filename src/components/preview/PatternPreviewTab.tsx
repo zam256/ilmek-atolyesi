@@ -30,7 +30,7 @@ import type {
   PreviewViewMode,
   YarnRequirement,
 } from '../../types/bracelet';
-import { useProjectStore } from '../../store/useProjectStore';
+import { getProjectRepeatCount, useProjectStore } from '../../store/useProjectStore';
 import {
   getAlphaLayoutMetrics,
   getNormalLayoutMetrics,
@@ -42,7 +42,12 @@ import {
   renderNormalDiagram,
   renderRealisticBracelet,
 } from '../../core/canvasRenderer';
-import { calculateNormalYarn, computeNormalPattern } from '../../core/normalEngine';
+import {
+  analyzeNormalLoop,
+  calculateNormalYarn,
+  computeNormalPattern,
+  expandNormalPattern,
+} from '../../core/normalEngine';
 import { calculateAlphaYarn, computeAlphaPattern } from '../../core/alphaEngine';
 import { exportHighResPng } from '../../core/exporter/pngExporter';
 import { exportVectorSvg } from '../../core/exporter/svgExporter';
@@ -53,7 +58,7 @@ const VIEW_MODES: Array<{ id: PreviewViewMode; label: string; icon: React.ReactN
   { id: 'bracelet', label: 'Gerçekçi Bileklik', icon: <Sparkles className="h-3.5 w-3.5" /> },
 ];
 
-const REPEAT_OPTIONS = [1, 2, 3, 4] as const;
+const REPEAT_OPTIONS = [1, 2, 3, 4, 6, 8] as const;
 
 const ROLE_META: Record<NonNullable<YarnRequirement['role']>, { label: string; className: string }> = {
   base: {
@@ -140,10 +145,13 @@ export const PatternPreviewTab: React.FC = () => {
   const showGrid = useProjectStore((s) => s.showGrid);
   const setShowArrows = useProjectStore((s) => s.setShowArrows);
   const setShowGrid = useProjectStore((s) => s.setShowGrid);
+  const setRepeatCount = useProjectStore((s) => s.setRepeatCount);
+  const optimizeNormalLoopInPlace = useProjectStore((s) => s.optimizeNormalLoopInPlace);
+  const closeNormalLoop = useProjectStore((s) => s.closeNormalLoop);
 
   const [viewMode, setViewMode] = useState<PreviewViewMode>('split');
   const [alphaDiagramStyle, setAlphaDiagramStyle] = useState<AlphaDiagramStyle>('knots');
-  const [repeatCount, setRepeatCount] = useState<number>(2);
+  const repeatCount = getProjectRepeatCount(project);
   const [showTassels, setShowTassels] = useState<boolean>(true);
   const [orientation, setOrientation] = useState<'vertical' | 'horizontal'>('vertical');
   const [realisticZoom, setRealisticZoom] = useState<number>(1.0);
@@ -216,31 +224,23 @@ export const PatternPreviewTab: React.FC = () => {
     return computeAlphaPattern(project.alpha, project.palette);
   }, [project.patternType, project.alpha, project.palette]);
 
+  const normalLoop = useMemo(() => {
+    if (project.patternType !== 'normal' || !project.normal) return null;
+    return analyzeNormalLoop(project.normal, project.palette);
+  }, [project.patternType, project.normal, project.palette]);
+
   // Pre-expand computations for diagram rendering & hit testing so repeated rows match 1:1
   const displayNormalComputation = useMemo(() => {
     if (project.patternType !== 'normal' || !project.normal || !normalComputation) return null;
     const safeRepeat = Math.max(1, Math.min(12, Math.floor(repeatCount)));
     if (safeRepeat <= 1 || project.normal.rows <= 0) return normalComputation;
-    const repeatedKnots = [];
-    for (let rep = 0; rep < safeRepeat; rep += 1) {
-      for (let r = 0; r < project.normal.knots.length; r += 1) {
-        repeatedKnots.push(project.normal.knots[r].slice());
-      }
-    }
-    return computeNormalPattern(
-      {
-        stringCount: project.normal.stringCount,
-        rows: project.normal.rows * safeRepeat,
-        initialStrings: project.normal.initialStrings.slice(),
-        knots: repeatedKnots,
-      },
-      project.palette,
-    );
+    const { pattern } = expandNormalPattern(project.normal, safeRepeat);
+    return computeNormalPattern(pattern, project.palette);
   }, [project.patternType, project.normal, project.palette, normalComputation, repeatCount]);
 
   const displayAlphaComputation = useMemo(() => {
     if (project.patternType !== 'alpha' || !project.alpha || !alphaComputation) return null;
-    const safeRepeat = Math.max(1, Math.min(8, Math.floor(repeatCount)));
+    const safeRepeat = Math.max(1, Math.min(12, Math.floor(repeatCount)));
     if (safeRepeat <= 1 || project.alpha.rows <= 0) return alphaComputation;
     const repeatedGrid: string[][] = [];
     for (let rep = 0; rep < safeRepeat; rep += 1) {
@@ -258,12 +258,20 @@ export const PatternPreviewTab: React.FC = () => {
     );
   }, [project.patternType, project.alpha, project.palette, alphaComputation, repeatCount]);
 
+  const repeatBoundaryInterval =
+    repeatCount > 1
+      ? project.patternType === 'normal'
+        ? (project.normal?.rows ?? 0)
+        : (project.alpha?.rows ?? 0)
+      : 0;
+
   // Live render snapshot ref for zero-teardown 60 FPS RAF loop
   const renderStateRef = useRef({
     patternType: project.patternType,
     palette: project.palette,
     displayNormalComputation,
     displayAlphaComputation,
+    repeatBoundaryInterval,
     theme,
     showArrows,
     showGrid,
@@ -274,6 +282,7 @@ export const PatternPreviewTab: React.FC = () => {
     palette: project.palette,
     displayNormalComputation,
     displayAlphaComputation,
+    repeatBoundaryInterval,
     theme,
     showArrows,
     showGrid,
@@ -290,7 +299,8 @@ export const PatternPreviewTab: React.FC = () => {
     return [];
   }, [project.patternType, project.normal, project.alpha, project.palette]);
 
-  const totalKnots = normalComputation?.totalKnots ?? alphaComputation?.totalKnots ?? 0;
+  const baseKnots = normalComputation?.totalKnots ?? alphaComputation?.totalKnots ?? 0;
+  const totalKnots = baseKnots * repeatCount;
   const totalCm = useMemo(
     () => yarnRequirements.reduce((sum, item) => sum + item.estimatedCm, 0),
     [yarnRequirements],
@@ -556,6 +566,9 @@ export const PatternPreviewTab: React.FC = () => {
               hoveredKnot:
                 hover?.kind === 'knot' ? { row: hover.row, idx: hover.idx } : null,
               repeatCount: 1,
+              ...(s.repeatBoundaryInterval > 0
+                ? { repeatBoundaryInterval: s.repeatBoundaryInterval }
+                : {}),
               showRowNumbers: true,
               showStrandLabels: true,
               background: 'theme',
@@ -641,6 +654,9 @@ export const PatternPreviewTab: React.FC = () => {
                 s.alphaDiagramStyle === 'knots' ? alphaKnotScalesRef.current : undefined,
               hoveredWarpCol: hover?.kind === 'warp' ? hover.col : null,
               repeatCount: 1,
+              ...(s.repeatBoundaryInterval > 0
+                ? { repeatBoundaryInterval: s.repeatBoundaryInterval }
+                : {}),
               showRowNumbers: true,
               showLegendLetters: true,
               background: 'theme',
@@ -1152,9 +1168,18 @@ export const PatternPreviewTab: React.FC = () => {
 
         {/* Middle controls: Repeat + Toggles */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 rounded-xl bg-[var(--bg-subtle)] px-2.5 py-1 border border-[var(--border)]">
+          <div className="flex items-center gap-1 rounded-xl bg-[var(--bg-subtle)] px-2 py-1 border border-[var(--border)]">
             <Layers className="h-3.5 w-3.5 text-[var(--muted)]" />
             <span className="text-[11px] font-medium text-[var(--muted)] mr-0.5">Tekrar</span>
+            <button
+              type="button"
+              disabled={repeatCount <= 1}
+              onClick={() => setRepeatCount(repeatCount - 1)}
+              aria-label="Tekrar sayısını azalt"
+              className="focus-ring rounded-md p-1 text-[var(--muted)] hover:bg-[var(--elevated)] hover:text-[var(--text)] cursor-pointer disabled:opacity-35"
+            >
+              <Minus className="h-3 w-3" />
+            </button>
             {REPEAT_OPTIONS.map((count) => {
               const active = repeatCount === count;
               return (
@@ -1162,7 +1187,7 @@ export const PatternPreviewTab: React.FC = () => {
                   key={count}
                   type="button"
                   onClick={() => setRepeatCount(count)}
-                  className={`focus-ring font-mono-num rounded-md px-2 py-0.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`focus-ring font-mono-num rounded-md px-1.5 py-0.5 text-xs font-semibold transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--petrol)] text-[var(--petrol-text-on)]'
                       : 'text-[var(--muted)] hover:bg-[var(--elevated)] hover:text-[var(--text)]'
@@ -1172,6 +1197,20 @@ export const PatternPreviewTab: React.FC = () => {
                 </button>
               );
             })}
+            {!(REPEAT_OPTIONS as readonly number[]).includes(repeatCount) && (
+              <span className="font-mono-num rounded-md bg-[var(--petrol)] px-1.5 py-0.5 text-xs font-semibold text-[var(--petrol-text-on)]">
+                {repeatCount}x
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={repeatCount >= 12}
+              onClick={() => setRepeatCount(repeatCount + 1)}
+              aria-label="Tekrar sayısını artır"
+              className="focus-ring rounded-md p-1 text-[var(--muted)] hover:bg-[var(--elevated)] hover:text-[var(--text)] cursor-pointer disabled:opacity-35"
+            >
+              <Plus className="h-3 w-3" />
+            </button>
           </div>
 
           {project.patternType === 'alpha' && (
@@ -1285,26 +1324,62 @@ export const PatternPreviewTab: React.FC = () => {
                   {dimensionLabel}
                 </span>
 
-                {project.patternType === 'normal' && normalComputation && (
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
-                      normalComputation.isRepeating
-                        ? 'bg-[var(--success-surface)] text-[var(--success)] border-[var(--petrol-border)]'
-                        : 'bg-[var(--warning-surface)] text-[var(--warning)] border-[var(--border-amber)]'
-                    }`}
-                  >
-                    {normalComputation.isRepeating ? (
-                      <>
-                        <CheckCircle2 className="h-3 w-3" />
-                        <span>Başlangıç ip sırası ile uyumlu ✓</span>
-                      </>
-                    ) : (
-                      <>
-                        <AlertTriangle className="h-3 w-3" />
-                        <span>Tekrar için simetrik ayar gerekebilir</span>
-                      </>
+                {project.patternType === 'normal' && normalLoop && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
+                        normalLoop.isSeamless
+                          ? 'bg-[var(--success-surface)] text-[var(--success)] border-[var(--petrol-border)]'
+                          : 'bg-[var(--warning-surface)] text-[var(--warning)] border-[var(--border-amber)]'
+                      }`}
+                    >
+                      {normalLoop.isSeamless ? (
+                        <>
+                          <CheckCircle2 className="h-3 w-3" />
+                          <span>Kesintisiz Döngü ✓</span>
+                        </>
+                      ) : !normalLoop.hasEvenRows ? (
+                        <>
+                          <AlertTriangle className="h-3 w-3" />
+                          <span>Tek Satır Kayması</span>
+                        </>
+                      ) : normalLoop.cycleCount && normalLoop.cycleCount > 1 ? (
+                        <>
+                          <AlertTriangle className="h-3 w-3" />
+                          <span>{normalLoop.cycleCount}x Tam Döngü</span>
+                        </>
+                      ) : (
+                        <>
+                          <AlertTriangle className="h-3 w-3" />
+                          <span>İp Sırası Değişiyor ({normalLoop.matchedStrandCount}/{normalLoop.totalStrandCount})</span>
+                        </>
+                      )}
+                    </span>
+                    {!normalLoop.isSeamless && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (normalLoop.hasEvenRows) {
+                            const opt = optimizeNormalLoopInPlace();
+                            if (opt.isSeamless) {
+                              showToast('success', 'Düğüm yönleri eşitlendi — kesintisiz döngü sağlandı!');
+                              return;
+                            }
+                          }
+                          const closed = closeNormalLoop('bridge');
+                          showToast(
+                            closed.isSeamless ? 'success' : 'error',
+                            closed.isSeamless
+                              ? `+${closed.addedRows} geçiş satırıyla döngü kapatıldı.`
+                              : 'Döngü kapatılamadı.',
+                          );
+                        }}
+                        className="focus-ring cursor-pointer rounded-full border border-[var(--border-amber)] bg-[var(--amber-surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--amber-text)] transition-colors hover:brightness-110"
+                      >
+                        Döngüyü Kapat
+                      </button>
                     )}
-                  </span>
+                  </div>
                 )}
               </div>
 
@@ -1492,10 +1567,15 @@ export const PatternPreviewTab: React.FC = () => {
             </div>
             <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border)] px-3 py-1.5 text-center">
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted)]">
-                Toplam Düğüm
+                Toplam Düğüm ({repeatCount}x)
               </div>
               <div className="font-mono-num text-sm font-semibold text-[var(--text-bright)]">
                 {totalKnots}
+                {repeatCount > 1 && (
+                  <span className="ml-1 text-[11px] font-normal text-[var(--muted)]">
+                    (1x: {baseKnots})
+                  </span>
+                )}
               </div>
             </div>
             <div className="rounded-xl bg-[var(--amber-surface)] border border-[var(--border-amber)] px-3 py-1.5 text-center">

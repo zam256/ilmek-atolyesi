@@ -6,10 +6,10 @@
   "4": "with",
   "5": "normalSolver.ts",
   "6": "contracts.ts",
-  "7": "svgGenerator.ts",
+  "7": "canvasRenderer.ts",
   "8": "build",
   "9": "bracelet.ts",
-  "10": "StudioCanvas.tsx",
+  "10": "db.ts",
   "11": "compilerOptions",
   "12": "main.mjs",
   "13": "compilerOptions",
@@ -18,7 +18,7 @@
   "16": "devDependencies",
   "17": "scripts",
   "18": "package.json",
-  "19": "ProjectStoreState",
+  "19": "LeftToolbar.tsx",
   "20": "getSwatchLetter",
   "21": "@tailwindcss/vite",
   "22": "İlmek Atölyesi",
@@ -28,5 +28,6 @@
   "26": "repository",
   "27": "tsconfig.json",
   "28": "baslat.sh",
-  "29": "vite-env.d.ts"
+  "29": "vite-env.d.ts",
+  "30": "presets.ts"
 }

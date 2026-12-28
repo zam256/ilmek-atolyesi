@@ -26,11 +26,13 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
   const columns = normalPattern?.stringCount ?? alpha?.cols ?? 0;
   const labels = new Map(palette.map((swatch, i) => [swatch.id, getSwatchLetter(i)]));
   const colors = new Map(palette.map(swatch => [swatch.id, swatch]));
+  const rowHeight = (count: number) => Math.min(10, 189 / count);
   const accent = options.monochrome ? '#222' : '#15585d';
   const pages: React.ReactNode[] = [];
 
   function chip(id: string, knot?: string) {
-    const hex = colors.get(id)?.hex ?? '#ffffff';
+    const hex = colors.get(id)?.hex;
+    if (!hex) throw new Error('Şablonda palete ait olmayan bir ip rengi var.');
     const style = options.monochrome ? undefined : { backgroundColor: hex, color: getContrastArrowColor(hex) };
     return <b className="pdf-chip" style={style}>{labels.get(id)}{knot && <small>{knot}</small>}</b>;
   }
@@ -46,12 +48,17 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
       <span>{Math.ceil(item.estimatedMeters / 8)} çile</span>
     </div>
   ));
-  const cuts = strandCuts.map(item => (
+  // Alpha warp threads share one color and cut length. Keep the starting order
+  // of individual Normal strands visible, even when their colors match.
+  const warp = strandCuts.filter(item => item.role === 'base');
+  const cuts = strandCuts.filter(item => item.role !== 'base' || item === warp[0]).map(item => (
     <div className="pdf-line" key={item.strandNumber}>
       {chip(item.colorId)}
       <strong>{item.name}</strong>
-      <span>{item.role === 'strand' ? 'İp' : item.role === 'base' ? 'Çözgü' : 'Atkı'} {item.strandNumber}</span>
-      <span>{item.activeKnots} düğüm</span>
+      <span>{item.role === 'base'
+        ? `Çözgü 1–${warp.length}`
+        : `${item.role === 'strand' ? 'İp' : 'Atkı'} ${item.strandNumber}`}</span>
+      <span>{item.role === 'base' ? `${warp.length} adet ×` : `${item.activeKnots} düğüm`}</span>
       <span>{item.cutLengthCm} cm</span>
       <i className="pdf-box" />
     </div>
@@ -59,7 +66,12 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
   let lines: React.ReactNode[] = [];
   let available = 24;
   function finishList() {
-    pages.push(<div className="pdf-list">{lines}</div>);
+    pages.push(<div className="pdf-list">
+      {lines}
+      {strandCuts.some(item => item.cutLengthCm > 800) && (
+        <p>8 metreyi aşan ipler için aynı renkte ek ip hazırlayın.</p>
+      )}
+    </div>);
     lines = [];
     available = 24;
   }
@@ -87,7 +99,7 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
     const end = Math.min(targetRows, first + perPage);
     const startingColors = normalPattern?.rowStates[first];
     pages.push(
-      <section className="pdf-chart">
+      <section className={columns > 32 ? 'pdf-chart pdf-wide' : 'pdf-chart'}>
         <div className="pdf-subhead">
           <h2>Örme çizelgesi</h2>
           <strong>Sıra {first + 1}–{end} / {targetRows}</strong>
@@ -109,7 +121,7 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
         {Array.from({ length: end - first }, (_, index) => {
           const r = first + index;
           return (
-            <div key={r} className="pdf-row">
+            <div key={r} className="pdf-row" style={{ height: `${rowHeight(end - first)}mm` }}>
               <strong>{r + 1}{!normalPattern && (r % 2 ? ' ←' : ' →')}</strong>
               <div className="pdf-cells" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
                 {normalPattern ? normalPattern.knots[r].map(knot => (
@@ -130,7 +142,7 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
     <article className="pdf-sheet" key={index} style={{ '--pdf-accent': accent } as React.CSSProperties}>
       <header>
         <div><b>İLMEK ATÖLYESİ</b><span>{normalPattern ? 'Normal' : 'Alpha'} · {options.fullLength ? 'Tam boy' : `${options.repeats} tekrar`}</span></div>
-        <h1>{fullProject.title}</h1>
+        <h1 style={{ fontSize: fullProject.title.length > 48 ? '12pt' : '17pt' }}>{fullProject.title}</h1>
         <p>{columns} {normalPattern ? 'ip' : 'sütun'} · {targetRows} sıra · {plan.totalKnots} düğüm · Tahmini uzunluk {decimal(plan.actualLengthCm)} cm</p>
       </header>
       {content}

@@ -29,7 +29,7 @@ import {
 } from '../../core/exporter/pngExporter';
 import { exportPatternPdf } from './PatternPdf';
 import { exportVectorSvg } from '../../core/exporter/svgExporter';
-import { getProjectRepeatCount, useProjectStore } from '../../store/useProjectStore';
+import { getProjectRepeatCount, getProjectSizing, useProjectStore } from '../../store/useProjectStore';
 import type {
   ExportAnimationMode,
   ExportAnimationOptions,
@@ -180,6 +180,7 @@ export const ExportStudio: React.FC = () => {
   const projectRepeat = getProjectRepeatCount(project);
   const [pdfFullLength, setPdfFullLength] = useState(useProjectStore.getState().previewFullLength);
   const [monochrome, setMonochrome] = useState(false);
+  const [pdfRepeat, setPdfRepeat] = useState(projectRepeat);
   const [staticRepeat, setStaticRepeat] = useState(projectRepeat);
 
   // Animation export options
@@ -191,6 +192,7 @@ export const ExportStudio: React.FC = () => {
 
   useEffect(() => {
     const synced = getProjectRepeatCount(project);
+    setPdfRepeat(synced);
     setStaticRepeat(synced);
     setAnimRepeat(synced);
   }, [project.id, project.repeatCount]);
@@ -420,7 +422,7 @@ export const ExportStudio: React.FC = () => {
     setIsExporting(true);
     setActiveTask('pdf');
     try {
-      const filename = await exportPatternPdf({ project, repeats: staticRepeat, fullLength: pdfFullLength, monochrome });
+      const filename = await exportPatternPdf({ project, repeats: pdfRepeat, fullLength: pdfFullLength, monochrome });
       if (filename) showToast('success', 'PDF kaydedildi', filename);
     } catch (error) {
       showToast('error', 'PDF kaydedilemedi', error instanceof Error ? error.message : 'Baskı hatası');
@@ -623,15 +625,15 @@ export const ExportStudio: React.FC = () => {
           </div>
           <select
             aria-label="PDF şablon uzunluğu"
-            value={pdfFullLength ? 'full' : staticRepeat}
+            value={pdfFullLength ? 'full' : pdfRepeat}
             onChange={(event) => {
               const value = event.target.value;
               setPdfFullLength(value === 'full');
-              if (value !== 'full') setStaticRepeat(Number(value));
+              if (value !== 'full') setPdfRepeat(Number(value));
             }}
             className="focus-ring rounded-xl border border-[var(--border)] bg-[var(--elevated)] px-3 py-2 text-xs"
           >
-            <option value="full">Tam boy · {project.sizing?.wristCm ?? 16.5} cm bilek</option>
+            <option value="full">Tam boy · {getProjectSizing(project).wristCm.toLocaleString('tr-TR')} cm bilek</option>
             {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1} tekrar</option>)}
           </select>
           <label className="flex cursor-pointer items-center gap-2 text-xs">

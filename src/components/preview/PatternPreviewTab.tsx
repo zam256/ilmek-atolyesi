@@ -1221,7 +1221,7 @@ export const PatternPreviewTab: React.FC = () => {
         : '—';
 
   return (
-    <div className="relative flex h-full flex-col overflow-y-auto px-4 pb-8 pt-3 md:px-6">
+    <div className="relative h-full overflow-y-auto px-4 pb-8 pt-3 md:px-6">
       {/* Top glassmorphic control strip */}
       <div className="glass-panel sticky top-0 z-20 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5">
         {/* View mode switcher */}

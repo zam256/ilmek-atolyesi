@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ListChecks,
   CircleDot,
   Columns2,
   Download,
@@ -52,9 +53,11 @@ import {
 import { computeAlphaPattern } from '../../core/alphaEngine';
 import { calculateFullLengthBraceletPlan } from '../../core/wristSizing';
 import { downloadExportResult, exportHighResPng } from '../../core/exporter/pngExporter';
+import { WeavingPanel } from './WeavingPanel';
 import { exportVectorSvg } from '../../core/exporter/svgExporter';
 
 const VIEW_MODES: Array<{ id: PreviewViewMode; label: string; icon: React.ReactNode }> = [
+  { id: 'weave', label: 'Canlı Örme', icon: <ListChecks className="h-4 w-4" /> },
   { id: 'split', label: 'Yan Yana', icon: <Columns2 className="h-3.5 w-3.5" /> },
   { id: 'diagram', label: 'Teknik Şablon', icon: <Wrench className="h-3.5 w-3.5" /> },
   { id: 'bracelet', label: 'Gerçekçi Bileklik', icon: <Sparkles className="h-3.5 w-3.5" /> },
@@ -1147,6 +1150,7 @@ export const PatternPreviewTab: React.FC = () => {
               <button
                 key={mode.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setViewMode(mode.id)}
                 className={`focus-ring flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                   active
@@ -1222,7 +1226,7 @@ export const PatternPreviewTab: React.FC = () => {
             <span className="font-mono-num">Tam Boy ({sizing.wristCm} cm)</span>
           </button>
 
-          {project.patternType === 'alpha' && (
+          {viewMode !== 'weave' && project.patternType === 'alpha' && (
             <div
               className="flex items-center gap-0.5 rounded-xl bg-[var(--bg-subtle)] p-1 border border-[var(--border)]"
               role="group"
@@ -1258,7 +1262,7 @@ export const PatternPreviewTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowArrows(!showArrows)}
-            className={`focus-ring flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+            className={`focus-ring ${viewMode === 'weave' ? 'hidden' : 'flex'} items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
               showArrows
                 ? 'bg-[var(--amber-surface)] text-[var(--amber-text)] border-[var(--border-amber)]'
                 : 'bg-[var(--bg-subtle)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--text)]'
@@ -1271,7 +1275,7 @@ export const PatternPreviewTab: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowGrid(!showGrid)}
-            className={`focus-ring flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+            className={`focus-ring ${viewMode === 'weave' ? 'hidden' : 'flex'} items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
               showGrid
                 ? 'bg-[var(--amber-surface)] text-[var(--amber-text)] border-[var(--border-amber)]'
                 : 'bg-[var(--bg-subtle)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--text)]'
@@ -1312,6 +1316,14 @@ export const PatternPreviewTab: React.FC = () => {
           viewMode === 'split' ? 'grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,1fr)]' : 'grid-cols-1'
         }`}
       >
+        {viewMode === 'weave' && (
+          <WeavingPanel
+            project={project}
+            normal={displayNormalComputation}
+            alpha={displayAlphaComputation}
+            fullLength={fullLengthView}
+          />
+        )}
         {/* Technical Pattern Panel */}
         {(viewMode === 'split' || viewMode === 'diagram') && (
           <section className="glass-panel flex min-h-[420px] xl:min-h-0 h-full flex-col overflow-hidden rounded-2xl">

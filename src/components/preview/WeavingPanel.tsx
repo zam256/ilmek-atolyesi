@@ -1,0 +1,212 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Check, CheckCircle2, ChevronLeft, RotateCcw } from 'lucide-react';
+import type {
+  AlphaComputation, AlphaKnotCell, BraceletProject, NormalComputation, NormalKnotResult,
+} from '../../types/bracelet';
+import { getContrastArrowColor } from '../../core/yarnShader';
+
+interface Props {
+  project: BraceletProject;
+  normal: NormalComputation | null;
+  alpha: AlphaComputation | null;
+  fullLength: boolean;
+}
+
+const knotNames = { FK: 'İleri', BK: 'Geri', FBK: 'İleri-geri', BFK: 'Geri-ileri' };
+const arrows = { FK: '↘', BK: '↙', FBK: '↘↙', BFK: '↙↘' };
+const secondary = 'focus-ring cursor-pointer rounded-xl border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold hover:bg-[var(--elevated-hover)] disabled:opacity-40 disabled:cursor-default';
+
+function readProgress(key: string, total: number) {
+  try {
+    const value = Number(localStorage.getItem(key));
+    return Number.isInteger(value) && value >= 0 && value <= total ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function WeavingPanel({ project, normal, alpha, fullLength }: Props) {
+  const rows = normal?.knots ?? alpha?.cells ?? [];
+  const width = normal?.stringCount ?? alpha?.cols ?? 0;
+  const baseRows = project[project.patternType]?.rows;
+  const storageKey = ['ilmek.weave', project.id, project.patternType, fullLength ? 'full' : 'repeat',
+    width, baseRows, rows.length].join(':');
+  return (
+    <WeavingSession key={storageKey} storageKey={storageKey} rows={rows} project={project} />
+  );
+}
+
+interface SessionProps {
+  storageKey: string;
+  rows: NormalKnotResult[][] | AlphaKnotCell[][];
+  project: BraceletProject;
+}
+
+function WeavingSession({ storageKey, rows, project }: SessionProps) {
+  const offsets = [0];
+  for (const row of rows) offsets.push(offsets[offsets.length - 1] + row.length);
+  const total = offsets[rows.length];
+  const [done, setDone] = useState(() => readProgress(storageKey, total));
+  const [saveFailed, setSaveFailed] = useState(false);
+  const viewport = useRef<HTMLDivElement>(null);
+  const marker = useRef<HTMLSpanElement>(null);
+  const finished = done === total;
+  const rowIndex = rows.findIndex((_, i) => offsets[i + 1] > Math.min(done, total - 1));
+  const row = rows[rowIndex] ?? [];
+  const position = done - offsets[rowIndex];
+  const backwards = (r: number) => project.patternType === 'alpha' && r % 2 === 1;
+  const column = backwards(rowIndex) ? row.length - position - 1 : position;
+  const current = row[column];
+
+  useLayoutEffect(() => {
+    const panel = viewport.current;
+    const step = marker.current;
+    if (!panel || !step) return;
+    const reveal = () => {
+      const box = panel.getBoundingClientRect();
+      const knot = step.getBoundingClientRect();
+      if (knot.left < box.left + 8 || knot.right > box.right - 8) {
+        panel.scrollLeft += knot.left - box.left + (knot.width - panel.clientWidth) / 2;
+      }
+      panel.scrollTop += knot.top - box.top + (knot.height - panel.clientHeight) / 2;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [done]);
+
+  function move(next: number) {
+    setDone(next);
+    try {
+      localStorage.setItem(storageKey, String(next));
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
+  }
+
+  function thread(id: string, hex: string, label: string) {
+    const swatch = project.palette.find((color) => color.id === id);
+    return (
+      <div className="flex items-center gap-3">
+        <span className="h-7 w-7 shrink-0 rounded-full border border-black/15 shadow-inner" style={{ background: hex }} />
+        <div className="min-w-0">
+          <div className="text-xs text-[var(--muted)]">{label}</div>
+          <div className="truncate text-sm font-semibold">{swatch?.name ?? hex}</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!total) return <p>Bu şablonda örülecek düğüm yok.</p>;
+
+  return (
+    <section aria-label="Canlı örme" className="glass-panel grid min-h-[370px] grid-cols-[minmax(0,1fr)_310px] overflow-hidden rounded-2xl">
+      <div className="flex min-w-0 flex-col">
+        <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] px-5 py-4">
+          <h2 className="truncate font-display font-semibold">{project.title}</h2>
+          <span className="shrink-0 text-sm font-semibold text-[var(--amber-text)]">
+            {finished ? 'Tüm sıralar tamamlandı' : `Sıra ${rowIndex + 1} / ${rows.length}`}
+          </span>
+        </div>
+        <div ref={viewport} className="flex min-h-0 flex-1 flex-col overflow-auto py-3">
+          <div className="my-auto min-w-max space-y-1">
+            {rows.map((cells, r) => {
+              const active = !finished && rowIndex === r;
+              const complete = offsets[r + 1] <= done;
+              return (
+                <div key={r} className={`flex items-center gap-3 px-4 py-1.5 ${active ? 'bg-[var(--amber-surface)]' : ''}`}>
+                  <span className="w-10 text-right font-mono-num text-xs">{r + 1}</span>
+                  <div
+                    className="flex flex-1 justify-center gap-2 px-2"
+                    style={project.normal && project.patternType === 'normal' && project.normal.stringCount % 2
+                      ? { transform: `translateX(${r % 2 ? 11 : -11}px)` }
+                      : undefined}
+                  >
+                    {cells.map((cell, i) => {
+                      const hex = 'winnerHex' in cell ? cell.winnerHex : cell.hex;
+                      const index = offsets[r] + (backwards(r) ? cells.length - 1 - i : i);
+                      const selected = index === done;
+                      const arrow = 'knotType' in cell ? arrows[cell.knotType] : cell.direction === 'R' ? '→' : '←';
+                      return (
+                        <span
+                          key={i}
+                          ref={index === Math.min(done, total - 1) ? marker : null}
+                          aria-current={selected ? 'step' : undefined}
+                          className={`flex size-9 items-center justify-center rounded-full text-sm font-bold shadow-sm ${selected ? 'ring-2 ring-[var(--amber)] ring-offset-2 ring-offset-[var(--bg)]' : ''} ${index < done ? 'opacity-50' : ''}`}
+                          style={{ backgroundColor: hex, color: getContrastArrowColor(hex) }}
+                        >
+                          {index < done ? <Check size={17} /> : arrow}
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <span className="w-10 text-[var(--petrol-ink)]">{complete && <CheckCircle2 size={18} />}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <aside className="flex flex-col gap-4 overflow-auto border-l border-[var(--border)] bg-[var(--panel)] p-5">
+        <div>
+          <div className="mb-2 flex justify-between text-xs">
+            <span>{done} / {total} düğüm</span>
+            <strong>%{Math.floor(100 * done / total)}</strong>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-[var(--elevated)]">
+            <div className="h-full bg-[var(--amber)]" style={{ width: `${100 * done / total}%` }} />
+          </div>
+        </div>
+        <div aria-live="polite" className="space-y-3">
+          {finished ? (
+            <h3 className="font-display text-xl font-bold">Örme tamamlandı</h3>
+          ) : (
+            <>
+              <p className="text-xs text-[var(--muted)]">Sıra {rowIndex + 1} · Düğüm {position + 1} / {row.length}</p>
+              {'knotType' in current ? (
+                <>
+                  <h3 className="font-display text-xl font-bold">{arrows[current.knotType]} {knotNames[current.knotType]} ({current.knotType})</h3>
+                  {thread(current.leftColorId, current.leftHex, `Sol · ${current.leftCol + 1}. ip · ${current.winnerStringIndex === current.leftStringIndex ? 'Aktif' : 'Sabit'}`)}
+                  {thread(current.rightColorId, current.rightHex, `Sağ · ${current.rightCol + 1}. ip · ${current.winnerStringIndex === current.rightStringIndex ? 'Aktif' : 'Sabit'}`)}
+                  <p className="text-xs text-[var(--muted)]">{current.swaps ? 'İpler yer değiştirir.' : 'İpler kendi tarafında kalır.'}</p>
+                </>
+              ) : (
+                <>
+                  <h3 className="font-display text-xl font-bold">{current.direction === 'R' ? '→ Soldan sağa' : '← Sağdan sola'}</h3>
+                  {thread(current.colorId, current.hex, `Atkı ipi · ${current.col + 1}. sütun`)}
+                  {project.alpha && thread(project.alpha.baseColorId, project.palette.find(c => c.id === project.alpha?.baseColorId)?.hex ?? '#808080', 'Çözgü ipi')}
+                </>
+              )}
+            </>
+          )}
+        </div>
+        {saveFailed && <p role="alert" className="text-xs text-[var(--danger)]">İlerleme bu cihazda kaydedilemedi.</p>}
+        <div className="mt-auto grid grid-cols-2 gap-2">
+          {!finished && (
+            <button type="button" onClick={() => move(done + 1)} className="focus-ring col-span-2 flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--amber)] py-3 text-sm font-bold text-[var(--amber-ink)] hover:brightness-110">
+              <Check size={18} /> Düğümü tamamla
+            </button>
+          )}
+          <button type="button" className={secondary} disabled={!done} onClick={() => move(done - 1)}>
+            <ChevronLeft size={15} className="inline" /> Geri al
+          </button>
+          {finished ? (
+            <button type="button" className={secondary} onClick={() => move(0)}>Yeniden ör</button>
+          ) : (
+            <button type="button" className={secondary} onClick={() => move(offsets[rowIndex + 1])}>Sırayı bitir</button>
+          )}
+          {!finished && (
+            <button type="button" disabled={!done} className="focus-ring col-span-2 cursor-pointer py-1 text-xs text-[var(--muted)] disabled:invisible" onClick={() => {
+              if (window.confirm('Bu şablondaki örme ilerlemesi sıfırlansın mı?')) move(0);
+            }}>
+              <RotateCcw size={12} className="inline" /> Baştan başla
+            </button>
+          )}
+        </div>
+      </aside>
+    </section>
+  );
+}

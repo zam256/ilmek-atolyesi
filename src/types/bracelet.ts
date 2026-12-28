@@ -12,7 +12,7 @@ export type NormalTool = 'FK' | 'BK' | 'FBK' | 'BFK' | 'rotate' | 'pan';
 
 export type ExportAnimationMode = 'row-by-row' | 'knot-by-knot' | 'showcase';
 
-export type PreviewViewMode = 'bracelet' | 'diagram' | 'split';
+export type PreviewViewMode = 'bracelet' | 'diagram' | 'split' | 'weave';
 
 export type SaveStatus = 'saved' | 'saving' | 'error';
 

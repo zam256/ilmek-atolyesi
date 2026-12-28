@@ -45,7 +45,7 @@ import {
   deleteProject as dbDeleteProject,
   duplicateProject as dbDuplicateProject,
   exportProjectJson,
-  importProjectJson,
+  parseProjectJson,
   listCustomTemplates,
   listProjects,
   renameCustomTemplate as dbRenameCustomTemplate,
@@ -344,7 +344,7 @@ export interface ProjectStoreState {
   // Initialization & project lifecycle
   initialize: () => Promise<void>;
   refreshProjectsList: () => Promise<void>;
-  loadProject: (id: string) => Promise<void>;
+  loadProject: (id: string) => Promise<boolean>;
   createNewProject: (patternType: PatternType, title?: string) => Promise<BraceletProject>;
   duplicateProjectById: (id: string) => Promise<BraceletProject | undefined>;
   deleteProjectById: (id: string) => Promise<void>;
@@ -441,15 +441,13 @@ const initialProject = makeInitialProject();
 export const useProjectStore = create<ProjectStoreState>()(
   temporal(
     (set, get) => {
-      const scheduleAutoSave = () => {
-        if (autoSaveTimer) {
-          clearTimeout(autoSaveTimer);
+      const flushChanges = async () => {
+        while (get().isDirty) {
+          await get().saveNow();
+          if (get().saveStatus === 'error') {
+            throw new Error(get().errorMessage || 'Proje kaydedilemedi.');
+          }
         }
-        set({ isDirty: true, saveStatus: 'saving' });
-        autoSaveTimer = setTimeout(() => {
-          autoSaveTimer = null;
-          void get().saveNow();
-        }, AUTOSAVE_DELAY_MS);
       };
 
       const updateProject = (
@@ -468,7 +466,6 @@ export const useProjectStore = create<ProjectStoreState>()(
           project: nextProject,
           ...(extra ?? {}),
         });
-        scheduleAutoSave();
       };
 
       const clearDraftPatch = () => {
@@ -557,14 +554,12 @@ export const useProjectStore = create<ProjectStoreState>()(
 
         loadProject: async (id) => {
           try {
-            if (get().isDirty) {
-              await get().saveNow();
-            }
+            await flushChanges();
             const projects = await listProjects();
             const found = projects.find((p) => p.id === id);
             if (!found) {
               set({ errorMessage: 'Seçilen proje bulunamadı.' });
-              return;
+              return false;
             }
             const cloned = cloneProject(found);
             set({
@@ -579,16 +574,16 @@ export const useProjectStore = create<ProjectStoreState>()(
               errorMessage: null,
             });
             clearUndoHistory();
+            return true;
           } catch (err) {
             const message = err instanceof Error ? err.message : 'Proje yüklenemedi.';
             set({ errorMessage: message });
+            return false;
           }
         },
 
         createNewProject: async (patternType, title) => {
-          if (get().isDirty) {
-            await get().saveNow();
-          }
+          await flushChanges();
           const presetPalette = getPaletteById('kehribar-petrol');
           const palette = presetPalette
             ? clonePaletteSwatches(presetPalette)
@@ -625,6 +620,7 @@ export const useProjectStore = create<ProjectStoreState>()(
         },
 
         duplicateProjectById: async (id) => {
+          if (id === get().project.id) await flushChanges();
           const copy = await dbDuplicateProject(id);
           if (!copy) return undefined;
           const list = await listProjects();
@@ -633,6 +629,7 @@ export const useProjectStore = create<ProjectStoreState>()(
         },
 
         deleteProjectById: async (id) => {
+          if (id === get().project.id) await flushChanges();
           await dbDeleteProject(id);
           const list = await listProjects();
           const currentId = get().project.id;
@@ -669,7 +666,8 @@ export const useProjectStore = create<ProjectStoreState>()(
         },
 
         importProjectFromJson: async (jsonText) => {
-          const imported = await importProjectJson(jsonText);
+          await flushChanges();
+          const imported = parseProjectJson(jsonText);
           imported.thumbnailDataUrl = buildThumbnailSafe(imported);
           const saved = await dbSaveProject(imported);
           const list = await listProjects();
@@ -708,12 +706,12 @@ export const useProjectStore = create<ProjectStoreState>()(
             if (latestProject.id === saved.id) {
               set({
                 projectsList: list,
-                isDirty: latestProject.updatedAt > saved.updatedAt,
-                saveStatus: latestProject.updatedAt > saved.updatedAt ? 'saving' : 'saved',
+                isDirty: latestProject !== current,
+                saveStatus: latestProject !== current ? 'saving' : 'saved',
                 errorMessage: null,
               });
             } else {
-              set({ projectsList: list, saveStatus: 'saved' });
+              set({ projectsList: list });
             }
           } catch (err) {
             const message = err instanceof Error ? err.message : 'Otomatik kayıt başarısız.';
@@ -745,9 +743,7 @@ export const useProjectStore = create<ProjectStoreState>()(
         },
 
         createFullLengthProject: async () => {
-          if (get().isDirty) {
-            await get().saveNow();
-          }
+          await flushChanges();
           const current = get().project;
           const sizing = getProjectSizing(current);
           const plan = calculateFullLengthBraceletPlan(current, sizing);
@@ -998,7 +994,7 @@ export const useProjectStore = create<ProjectStoreState>()(
           ];
           if (mirrorH) {
             const mIdx = rowLen - 1 - idx;
-            updates.push({ r: row, i: mIdx, val: mirrorKnotType(chosenVal) });
+            if (mIdx !== idx) updates.push({ r: row, i: mIdx, val: mirrorKnotType(chosenVal) });
           }
           if (mirrorV) {
             const mRow = rows - 1 - row;
@@ -1008,7 +1004,7 @@ export const useProjectStore = create<ProjectStoreState>()(
             }
             if (mirrorH) {
               const mIdx = mRowLen - 1 - idx;
-              if (mIdx >= 0 && mIdx < mRowLen) {
+              if (mIdx !== idx && mIdx >= 0 && mIdx < mRowLen) {
                 updates.push({ r: mRow, i: mIdx, val: mirrorKnotType(chosenVal) });
               }
             }
@@ -1482,3 +1478,23 @@ export const useProjectStore = create<ProjectStoreState>()(
 );
 
 export type TemporalProjectState = ReturnType<typeof useProjectStore.temporal.getState>;
+
+// History restores bypass updateProject. Observe edits and undo/redo together.
+// Loading or replacing a project also supplies a fresh library snapshot.
+useProjectStore.subscribe((state, previous) => {
+  if (state.project === previous.project) return;
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  autoSaveTimer = null;
+  if (state.project.id !== previous.project.id || state.projectsList !== previous.projectsList) return;
+
+  const validColor = state.project.palette.some((color) => color.id === state.activeColorId);
+  useProjectStore.setState({
+    isDirty: true,
+    saveStatus: 'saving',
+    activeColorId: validColor ? state.activeColorId : pickInitialColorId(state.project),
+  });
+  autoSaveTimer = setTimeout(() => {
+    autoSaveTimer = null;
+    void useProjectStore.getState().saveNow();
+  }, AUTOSAVE_DELAY_MS);
+});

@@ -420,7 +420,10 @@ export function calculateFullLengthBraceletPlan(
 
   const totalCm = strandCuts.reduce((sum, item) => sum + item.cutLengthCm, 0);
   const totalMeters = Number((totalCm / 100).toFixed(2));
-  const estimatedSkeins = totalMeters > 0 ? Math.max(1, Math.ceil(totalMeters / 8)) : 0;
+  const estimatedSkeins = colorTotals.reduce(
+    (total, color) => total + Math.ceil(color.estimatedMeters / 8),
+    0,
+  );
 
   return {
     wristCm: sizing.wristCm,

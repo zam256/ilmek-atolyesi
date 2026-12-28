@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { BraceletProject, PatternType } from '../../types/bracelet';
 import { useProjectStore } from '../../store/useProjectStore';
+import { downloadExportResult } from '../../core/exporter/pngExporter';
 import { exportProjectJson } from '../../store/db';
 import { generateThumbnailDataUrl } from '../../core/canvasRenderer';
 
@@ -73,43 +74,6 @@ function getDimensionsLabel(project: BraceletProject): string {
     return `${project.normal.stringCount} İp · ${project.normal.rows} Satır`;
   }
   return '—';
-}
-
-function downloadJsonFile(project: BraceletProject): void {
-  const json = exportProjectJson(project);
-  const filename = `${slugifyFilename(project.title)}.json`;
-  const desktop = typeof window !== 'undefined' ? window.ilmekDesktop : undefined;
-  if (desktop?.isDesktop && typeof desktop.saveFile === 'function') {
-    const encoded = new TextEncoder().encode(json);
-    void desktop
-      .saveFile({
-        defaultFilename: filename,
-        data: encoded,
-        mimeType: 'application/json;charset=utf-8',
-      })
-      .catch(() => {
-        const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = filename;
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      });
-    return;
-  }
-
-  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const LibraryTab: React.FC = () => {
@@ -200,8 +164,7 @@ export const LibraryTab: React.FC = () => {
 
   const handleOpen = useCallback(
     async (id: string) => {
-      await loadProject(id);
-      setActiveTab('studio');
+      if (await loadProject(id)) setActiveTab('studio');
     },
     [loadProject, setActiveTab],
   );
@@ -253,6 +216,22 @@ export const LibraryTab: React.FC = () => {
     },
     [deleteProjectById, showToast],
   );
+
+  const handleDownload = async (project: BraceletProject) => {
+    const current = useProjectStore.getState().project;
+    const source = project.id === current.id ? current : project;
+    const mimeType = 'application/json;charset=utf-8';
+    try {
+      const saved = await downloadExportResult({
+        blob: new Blob([exportProjectJson(source)], { type: mimeType }),
+        filename: `${slugifyFilename(source.title)}.json`,
+        mimeType,
+      });
+      if (saved) showToast('success', `"${source.title}" JSON olarak indirildi.`);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'JSON kaydedilemedi.');
+    }
+  };
 
   const handleImportChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -565,10 +544,7 @@ export const LibraryTab: React.FC = () => {
                         <button
                           type="button"
                           title="JSON İndir"
-                          onClick={() => {
-                            downloadJsonFile(proj);
-                            showToast('success', `"${proj.title}" JSON olarak indirildi.`);
-                          }}
+                          onClick={() => void handleDownload(proj)}
                           className="focus-ring rounded-xl bg-[var(--elevated)] hover:bg-[var(--elevated-hover)] border border-[var(--border)] p-1.5 text-[var(--muted)] hover:text-[var(--petrol-ink)] transition-colors cursor-pointer"
                         >
                           <FileDown className="h-3.5 w-3.5" />

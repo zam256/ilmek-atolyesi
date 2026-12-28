@@ -126,9 +126,9 @@ function validatePalette(raw: unknown): ColorSwatch[] {
 }
 
 /**
- * Parses, validates, assigns a fresh ID, and saves an imported project JSON string into IndexedDB.
+ * Validate before the store generates the thumbnail and writes the project once.
  */
-export async function importProjectJson(jsonText: string): Promise<BraceletProject> {
+export function parseProjectJson(jsonText: string): BraceletProject {
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonText);
@@ -149,6 +149,16 @@ export async function importProjectJson(jsonText: string): Promise<BraceletProje
   }
 
   const palette = validatePalette(candidate.palette);
+  const colorIds = new Set(palette.map((color) => color.id));
+  if (colorIds.size !== palette.length || palette.some((color) => !color.id.trim())) {
+    throw new Error('Palet renk kimlikleri benzersiz ve dolu olmalıdır.');
+  }
+  function checkColor(id: unknown): string {
+    if (typeof id !== 'string' || !colorIds.has(id)) {
+      throw new Error('Desende palete ait olmayan bir renk var.');
+    }
+    return id;
+  }
   const now = Date.now();
   const title =
     typeof candidate.title === 'string' && candidate.title.trim()
@@ -199,6 +209,7 @@ export async function importProjectJson(jsonText: string): Promise<BraceletProje
       typeof candidate.alpha.baseColorId === 'string'
         ? candidate.alpha.baseColorId
         : palette[0].id;
+    checkColor(baseColorId);
     const rawGrid = candidate.alpha.grid;
     if (
       !Number.isInteger(cols) ||
@@ -214,7 +225,7 @@ export async function importProjectJson(jsonText: string): Promise<BraceletProje
       if (!Array.isArray(row) || row.length !== cols) {
         throw new Error('Alpha desen satır uzunluğu sütun sayısıyla uyuşmuyor.');
       }
-      return row.map((cell) => (typeof cell === 'string' ? cell : baseColorId));
+      return row.map(checkColor);
     });
     project.alpha = { cols, rows, baseColorId, grid };
   }
@@ -236,15 +247,16 @@ export async function importProjectJson(jsonText: string): Promise<BraceletProje
     ) {
       throw new Error('Normal desen ip veya düğüm yapısı geçersiz.');
     }
-    const initialStrings = rawStrings.map((id, i) =>
-      typeof id === 'string' ? id : palette[i % palette.length].id,
-    );
+    const initialStrings = rawStrings.map(checkColor);
     const knots = rawKnots.map((row, r) => {
       const expected = r % 2 === 0 ? Math.floor(stringCount / 2) : Math.floor((stringCount - 1) / 2);
       if (!Array.isArray(row) || row.length !== expected) {
         throw new Error(`Normal desen ${r + 1}. satır düğüm sayısı geçersiz (${expected} bekleniyordu).`);
       }
-      return row.map((k) => (isValidNormalKnot(k) ? k : 'FK'));
+      if (!row.every(isValidNormalKnot)) {
+        throw new Error(`Normal desen ${r + 1}. satırda geçersiz düğüm türü var.`);
+      }
+      return row;
     });
     project.normal = { stringCount, rows, initialStrings, knots };
   }
@@ -256,7 +268,6 @@ export async function importProjectJson(jsonText: string): Promise<BraceletProje
     throw new Error('Normal projede "normal" verisi bulunamadı.');
   }
 
-  await db.projects.put(project);
   return project;
 }
 

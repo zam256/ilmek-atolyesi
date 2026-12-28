@@ -51,7 +51,7 @@ import {
 } from '../../core/normalEngine';
 import { computeAlphaPattern } from '../../core/alphaEngine';
 import { calculateFullLengthBraceletPlan } from '../../core/wristSizing';
-import { exportHighResPng } from '../../core/exporter/pngExporter';
+import { downloadExportResult, exportHighResPng } from '../../core/exporter/pngExporter';
 import { exportVectorSvg } from '../../core/exporter/svgExporter';
 
 const VIEW_MODES: Array<{ id: PreviewViewMode; label: string; icon: React.ReactNode }> = [
@@ -61,17 +61,6 @@ const VIEW_MODES: Array<{ id: PreviewViewMode; label: string; icon: React.ReactN
 ];
 
 const REPEAT_OPTIONS = [1, 2, 3, 4, 6, 8] as const;
-
-function triggerBlobDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -1121,7 +1110,7 @@ export const PatternPreviewTab: React.FC = () => {
           format === 'png'
             ? await exportHighResPng(effectiveProject, opts)
             : await exportVectorSvg(effectiveProject, opts);
-        triggerBlobDownload(result.blob, result.filename);
+        if (!(await downloadExportResult(result))) return;
         showToast('success', `${format.toUpperCase()} dosyası indirildi: ${result.filename}`);
       } catch (err) {
         const message =

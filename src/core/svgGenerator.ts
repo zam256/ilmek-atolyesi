@@ -121,7 +121,7 @@ function expandNormalForSvg(
   repeatCount: number,
 ): NormalComputation | null {
   if (!project.normal) return null;
-  const safeRepeats = Math.max(1, Math.min(8, Math.floor(repeatCount)));
+  const safeRepeats = Math.max(1, Math.min(12, Math.floor(repeatCount)));
   const { pattern } = expandNormalPattern(project.normal, safeRepeats);
   return computeNormalPattern(pattern, project.palette);
 }
@@ -439,7 +439,7 @@ export function generatePatternSvg(
   // Alpha mode SVG — BraceletBook Alpha Knot & String Diagram
   if (!project.alpha) return '';
   const baseComp = computeAlphaPattern(project.alpha, project.palette);
-  const safeRepeats = Math.max(1, Math.min(8, Math.floor(repeatCount)));
+  const safeRepeats = Math.max(1, Math.min(12, Math.floor(repeatCount)));
   const comp = expandAlphaComputation(baseComp, project.palette, safeRepeats);
   const totalRows = comp.rows;
   const cols = comp.cols;

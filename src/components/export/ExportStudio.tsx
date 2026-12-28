@@ -175,7 +175,7 @@ export const ExportStudio: React.FC = () => {
   const [includeArrows, setIncludeArrows] = useState(true);
   const [includeLegend, setIncludeLegend] = useState(true);
   const [staticRealistic, setStaticRealistic] = useState(false);
-  const projectRepeat = Math.min(8, getProjectRepeatCount(project));
+  const projectRepeat = getProjectRepeatCount(project);
   const [staticRepeat, setStaticRepeat] = useState(projectRepeat);
 
   // Animation export options
@@ -186,7 +186,7 @@ export const ExportStudio: React.FC = () => {
   const [animRepeat, setAnimRepeat] = useState(projectRepeat);
 
   useEffect(() => {
-    const synced = Math.min(8, getProjectRepeatCount(project));
+    const synced = getProjectRepeatCount(project);
     setStaticRepeat(synced);
     setAnimRepeat(synced);
   }, [project.id, project.repeatCount]);
@@ -426,7 +426,7 @@ export const ExportStudio: React.FC = () => {
           setExportStatusText(text);
         },
       );
-      downloadExportResult(result);
+      if (!(await downloadExportResult(result))) return;
       showToast(
         'success',
         'PNG başarıyla indirildi',
@@ -451,7 +451,7 @@ export const ExportStudio: React.FC = () => {
     setExportStatusText('Vektörel SVG oluşturuluyor...');
     try {
       const result = await exportVectorSvg(project, staticExportOptions);
-      downloadExportResult(result);
+      if (!(await downloadExportResult(result))) return;
       showToast(
         'success',
         'Vektörel SVG indirildi',
@@ -486,7 +486,7 @@ export const ExportStudio: React.FC = () => {
         },
         controller.signal,
       );
-      downloadExportResult(result);
+      if (!(await downloadExportResult(result))) return;
       showToast(
         'success',
         'Animasyonlu GIF indirildi',
@@ -526,7 +526,7 @@ export const ExportStudio: React.FC = () => {
         },
         controller.signal,
       );
-      downloadExportResult(result);
+      if (!(await downloadExportResult(result))) return;
       showToast(
         'success',
         'WebM video indirildi',
@@ -697,7 +697,7 @@ export const ExportStudio: React.FC = () => {
                 </span>
               </div>
               <div className="grid grid-cols-6 gap-1.5">
-                {[1, 2, 3, 4, 6, 8].map((n) => {
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => {
                   const active = staticRepeat === n;
                   return (
                     <button
@@ -1034,7 +1034,7 @@ export const ExportStudio: React.FC = () => {
                     Tekrar
                   </span>
                   <div className="grid grid-cols-3 gap-1">
-                    {[1, 2, 3, 4, 6, 8].map((n) => {
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => {
                       const active = animRepeat === n;
                       return (
                         <button

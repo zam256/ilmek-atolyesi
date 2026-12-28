@@ -31,7 +31,7 @@ export const exportVectorSvg: ExportVectorSvgFn = async (project, options) => {
     includeGrid: options.includeGrid,
     includeArrows: options.includeArrows,
     includeTitle: options.includeTitle,
-    repeatCount: Math.max(1, Math.min(4, Math.round(options.repeatCount || 1))),
+    repeatCount: Math.max(1, Math.min(12, Math.round(options.repeatCount || 1))),
     background: options.background,
   });
 

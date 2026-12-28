@@ -133,33 +133,17 @@ export function slugifyFilename(title: string, extension: string): string {
 /**
  * Triggers a clean browser download or native Electron save dialog for any ExportResult blob.
  */
-export function downloadExportResult(result: ExportResult): void {
+export async function downloadExportResult(
+  result: Pick<ExportResult, 'blob' | 'filename' | 'mimeType'>,
+): Promise<boolean> {
   const desktop = typeof window !== 'undefined' ? window.ilmekDesktop : undefined;
   if (desktop?.isDesktop && typeof desktop.saveFile === 'function') {
-    void result.blob
-      .arrayBuffer()
-      .then((buf) =>
-        desktop.saveFile({
-          defaultFilename: result.filename,
-          data: new Uint8Array(buf),
-          mimeType: result.mimeType,
-        }),
-      )
-      .catch(() => {
-        // Fallback to standard blob anchor download if IPC fails
-        const url = URL.createObjectURL(result.blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = result.filename;
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.setTimeout(() => {
-          URL.revokeObjectURL(url);
-        }, 1500);
-      });
-    return;
+    const saved = await desktop.saveFile({
+      defaultFilename: result.filename,
+      data: new Uint8Array(await result.blob.arrayBuffer()),
+      mimeType: result.mimeType,
+    });
+    return !saved.canceled;
   }
 
   const url = URL.createObjectURL(result.blob);
@@ -173,6 +157,7 @@ export function downloadExportResult(result: ExportResult): void {
   window.setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 1500);
+  return true;
 }
 
 function drawRoundedRect(
@@ -497,7 +482,7 @@ export const exportHighResPng: ExportHighResPngFn = async (
   onProgress?.(0.08, 'Şablon hesaplanıyor...');
 
   const scale = options.scale;
-  const repeatCount = Math.max(1, Math.min(8, Math.round(options.repeatCount || 1)));
+  const repeatCount = Math.max(1, Math.min(12, Math.round(options.repeatCount || 1)));
   const sheetPalette = resolveSheetPalette(options.background, options.theme);
   const padX = 36;
   const padY = 32;

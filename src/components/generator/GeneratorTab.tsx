@@ -99,7 +99,8 @@ export function GeneratorTab() {
     try {
       if (text.startsWith('IA1.')) {
         const r = decodeRecipe(text);
-        show([encodeRecipe(r)], normalize({ ...s, ...r, count: r.colors.length, locks: r.colors }));
+        const { colors, seed, blend, ...shape } = r;
+        show([encodeRecipe(r)], normalize({ ...s, ...shape, count: colors.length, locks: colors }));
         return;
       }
       const next = normalize(text ? parseDescription(text, s) : s);
@@ -114,7 +115,9 @@ export function GeneratorTab() {
     }
     const other = second ? decodeRecipe(second) : undefined;
     const codes = Array.from({ length: 12 }, () => encodeRecipe(vary(r, action, s, pool, other)));
-    show([...new Set(codes)]);
+    const unique = [...new Set(codes)].filter(c => c !== code);
+    if (unique.length) show(unique);
+    else setNotice('Farklı bir sonuç için renk uyumunu veya kilitleri değiştirin.');
   }
   async function open(code: string) {
     setSaving(true);
@@ -199,7 +202,7 @@ export function GeneratorTab() {
             </header>
             <Preview code={code}/>
             <small>{r.type === 'alpha' ? 'Alpha' : 'Normal'} · {r.width} ip × {r.rows} sıra · {knots} düğüm · {r.difficulty}</small>
-            {past ? <button onClick={() => show(history[index])}>{index === 0 ? 'Son üretim' : index + 1 + '. üretim'} · {history[index].length} desen aç</button> :
+            {past ? <button onClick={() => show(history[index])}>{index === 0 ? 'Son üretim' : index + ' üretim önce'} · {history[index].length} desen aç</button> :
             <>
               <button className="gen-strip" title="Bu paleti al ve kilitle" onClick={() => update({ count: r.colors.length, locks: r.colors, width: Math.max(s.width, r.colors.length) })}>
                 {r.colors.map((color,i) => <span key={i} style={{ background: color }} title={color + ' · Paleti kilitle'}/>)}

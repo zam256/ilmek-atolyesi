@@ -76,7 +76,7 @@ export function makeColors(settings: Settings, seed: number, projectColors: stri
   const random = sequence(seed);
   const locked = locks.slice(0, count).find(Boolean);
   const base = locked ? hue(locked) : random() * 360;
-  const pool = harmony === 'Proje' ? projectColors : [...byHex.keys()];
+  const pool = harmony === 'Proje' && projectColors.length ? projectColors : [...byHex.keys()];
   const remaining = [...new Set(pool)].filter(hex => !locks.slice(0, count).includes(hex));
   return Array.from({ length: count }, (_, i) => {
     if (locks[i]) return locks[i]!;
@@ -120,7 +120,7 @@ export function decodeRecipe(code: string): Recipe {
     !valid(symmetry, 0, 4) || !valid(difficulty, 0, 2) ||
     !valid(width, 4, type === 'alpha' ? 48 : 24) || !valid(rows, 4, 120) || +rows % 2 ||
     !valid(size, 4, 32) || !valid(complexity, 0, 100) || !valid(density, 0, 100) ||
-    !valid(seamless, 0, 1) || !valid(seed, 0, 4294967295) || !/^(?:[\da-f]{6}){2,12}$/i.test(colors)) {
+    colors?.length > +width * 6 || !valid(seamless, 0, 1) || !valid(seed, 0, 4294967295) || !/^(?:[\da-f]{6}){2,12}$/i.test(colors)) {
     throw new Error('Desen kodu geçersiz veya eksik.');
   }
   return {
@@ -164,11 +164,11 @@ function automaton(size: number, random: () => number) {
   return grid;
 }
 
-function motif(recipe: Recipe) {
+function motif(recipe: Recipe, attempt = 0) {
   const { width, rows, size, density, symmetry, colors, difficulty } = recipe;
   const random = sequence(recipe.seed);
-  const phase = random();
-  const offset = random();
+  const phase = fraction(random() + attempt * 0.381966);
+  const offset = fraction(random() + attempt * 0.618034);
   const noise = noiseField(random);
   const cells = automaton(size, random);
   const detail = recipe.complexity / 100 * [0.55, 1, 1.5][difficulties.indexOf(difficulty)];
@@ -180,11 +180,14 @@ function motif(recipe: Recipe) {
   const ink = (value: number) => 1 + (Math.floor(Math.abs(value)) + shift) % (colors.length - 1);
 
   return (col: number, row: number) => {
+    if (symmetry === 'Dikey') col = Math.min(col, width - 1 - col);
+    if (symmetry === 'Yatay') row = Math.min(row, rows - 1 - row);
+    if (symmetry === 'Merkezî' && row >= rows / 2) {
+      col = width - 1 - col;
+      row = rows - 1 - row;
+    }
     let u = (col + 0.5) / width;
     let v = (row + 0.5) / rows;
-    if (symmetry === 'Dikey') u = Math.min(u, 1 - u);
-    if (symmetry === 'Yatay') v = Math.min(v, 1 - v);
-    if (symmetry === 'Merkezî' && v > 0.5) { u = 1 - u; v = 1 - v; }
     if (symmetry === 'Çapraz' && u > v) [u, v] = [v, u];
 
     const tx = fraction(u * scaleX + (offset - 0.5) * 0.24);
@@ -253,8 +256,18 @@ export function generatePattern(recipe: Recipe): BraceletProject {
   };
   const sample = motif(recipe);
   if (type === 'alpha') {
-    const grid = Array.from({ length: rows }, (_, r) =>
-      Array.from({ length: width }, (_, c) => palette[sample(c, r)].id));
+    // Small grids can miss every foreground point. Retry at deterministic
+    // sub-tile offsets, keeping the same family, seed and symmetry.
+    const rasterize = (fn: typeof sample) => Array.from({ length: rows }, (_, r) =>
+      Array.from({ length: width }, (_, c) => palette[fn(c, r)].id));
+    let grid = rasterize(sample);
+    for (let i = 1; grid.every(line => line.every(id => id === grid[0][0])); i++) {
+      if (i > 12) {
+        grid = rasterize((c, r) => Number(Math.abs(2*c + 1 - width) <= 1 && Math.abs(2*r + 1 - rows) <= 1));
+        break;
+      }
+      grid = rasterize(motif(recipe, i));
+    }
     project.alpha = { cols: width, rows, baseColorId: palette[0].id, grid };
     return project;
   }
@@ -277,7 +290,13 @@ export function generatePattern(recipe: Recipe): BraceletProject {
       const desired = palette[target].id;
       const left = strands[col], right = strands[col + 1];
       const useLeft = left === desired || (right !== desired && (target + r + i) % 2 === 0);
-      let swap = random() < 0.45 + recipe.complexity * 0.004;
+      // Route the two threads toward the colors needed by adjacent knots
+      // on the next row. Use seeded variation only for equally good routes.
+      const wantLeft = col > 0 && r + 1 < rows ? palette[sample(col - 0.5, r + 1)].id : null;
+      const wantRight = col + 2 < width && r + 1 < rows ? palette[sample(col + 1.5, r + 1)].id : null;
+      const keepScore = Number(left === wantLeft) + Number(right === wantRight);
+      const swapScore = Number(right === wantLeft) + Number(left === wantRight);
+      let swap = swapScore === keepScore ? random() < 0.45 + recipe.complexity * 0.004 : swapScore > keepScore;
       if (seamless && r >= rows / 2 - 1) {
         const prior = inverse > -1 && inverse < r ? knots[inverse][i] : null;
         swap = prior === 'FK' || prior === 'BK';
@@ -358,7 +377,8 @@ export function vary(parent: Recipe, action: Variation, settings: Settings, pool
     return { ...parent, colors: makeColors({ ...settings, count: parent.colors.length }, next.seed, pool) };
   }
   if (action === 'Deseni değiştir') {
-    next.family = families[Math.floor(random() * 9)];
+    const options = families.filter(f => f !== 'Sürpriz' && f !== parent.family);
+    next.family = options[Math.floor(random() * options.length)];
     next.blend = undefined;
   }
   if (action === 'Harmanla' && other) {
@@ -367,8 +387,14 @@ export function vary(parent: Recipe, action: Variation, settings: Settings, pool
     next.size = Math.round(parent.size * ratio + other.size * (1 - ratio));
     next.size = Math.min(32, Math.max(4, next.size));
     next.density = Math.round((parent.density + other.density) / 2);
-    next.colors = parent.colors.map((color, i) => settings.locks[i] ??
-      (random() < 0.5 ? other.colors[i % other.colors.length] : color));
+    const used = new Set(settings.locks.filter(Boolean));
+    next.colors = parent.colors.map((color, i) => {
+      if (settings.locks[i]) return settings.locks[i]!;
+      const choices = random() < 0.5 ? [other.colors[i % other.colors.length], color] : [color];
+      const pick = [...choices, ...other.colors, ...parent.colors].find(hex => !used.has(hex)) ?? color;
+      used.add(pick);
+      return pick;
+    });
   }
   if (action === 'Sadeleştir' || action === 'Karmaşıklaştır') {
     const simpler = action === 'Sadeleştir';

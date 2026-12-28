@@ -104,8 +104,8 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
   if (!total) return <p>Bu şablonda örülecek düğüm yok.</p>;
 
   return (
-    <section aria-label="Canlı örme" className="glass-panel grid min-h-[370px] grid-cols-[minmax(0,1fr)_310px] overflow-hidden rounded-2xl">
-      <div className="flex min-w-0 flex-col">
+    <section aria-label="Canlı örme" className="glass-panel grid min-h-0 grid-rows-1 grid-cols-[minmax(0,1fr)_310px] overflow-hidden rounded-2xl">
+      <div className="flex min-h-0 min-w-0 flex-col">
         <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] px-5 py-4">
           <h2 className="truncate font-display font-semibold">{project.title}</h2>
           <span className="shrink-0 text-sm font-semibold text-[var(--amber-text)]">
@@ -113,7 +113,7 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
           </span>
         </div>
         <div ref={viewport} className="flex min-h-0 flex-1 flex-col overflow-auto py-3">
-          <div className="my-auto min-w-max space-y-1">
+          <div className="my-auto min-w-max shrink-0 space-y-1">
             {rows.map((cells, r) => {
               const active = !finished && rowIndex === r;
               const complete = offsets[r + 1] <= done;
@@ -161,7 +161,7 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
         </div>
       </div>
 
-      <aside className="flex flex-col gap-4 overflow-auto border-l border-[var(--border)] bg-[var(--panel)] p-5">
+      <aside className="flex min-h-0 flex-col gap-4 overflow-auto border-l border-[var(--border)] bg-[var(--panel)] p-5">
         <div>
           <div className="mb-2 flex justify-between text-xs">
             <span>{done} / {total} düğüm</span>

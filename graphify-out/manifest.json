@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "src/components/preview/PatternPreviewTab.tsx": {
-    "mtime": 1798469823.4614916,
-    "seen": 1798469874.5140703,
-    "ast_hash": "fb4cae1f093a01b3ed7e29e0bd705732",
+    "mtime": 1798474262.031932,
+    "seen": 1798474424.9996347,
+    "ast_hash": "7fd513362137512d1ad178a125e07f2f",
     "semantic_hash": ""
   },
   "src/components/studio/LeftToolbar.tsx": {
@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "src/components/studio/RightInspector.tsx": {
-    "mtime": 1798471874.1037142,
-    "seen": 1798471957.9537575,
-    "ast_hash": "1d926ae574c450ad247aef34615e5933",
+    "mtime": 1798474261.9219313,
+    "seen": 1798474424.999638,
+    "ast_hash": "4f70f95d464d53a2830280fa47785d59",
     "semantic_hash": ""
   },
   "src/components/studio/StudioCanvas.tsx": {
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "src/core/normalEngine.ts": {
-    "mtime": 1798473276.3734252,
-    "seen": 1798473329.1280296,
-    "ast_hash": "2efe2acb141ab5edbbf10489e039fce1",
+    "mtime": 1798474261.7049296,
+    "seen": 1798474424.99965,
+    "ast_hash": "be7f492712ca9efacd41715c72ea9ae7",
     "semantic_hash": ""
   },
   "src/core/normalSolver.ts": {
@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "src/store/useProjectStore.ts": {
-    "mtime": 1798471790.6047614,
-    "seen": 1798471957.9537776,
-    "ast_hash": "3d324507c818b8a6c4dbf4efb2e86641",
+    "mtime": 1798474261.8139305,
+    "seen": 1798474424.9996583,
+    "ast_hash": "9150a799acc06bc2b9c157fca03d2b2c",
     "semantic_hash": ""
   },
   "src/types/bracelet.ts": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "src/core/normalBridge.ts": {
-    "mtime": 1798473276.2564278,
-    "seen": 1798473329.128028,
-    "ast_hash": "140240beffd22bd24cd4b7cc370e41f2",
+    "mtime": 1798474261.5809288,
+    "seen": 1798474424.9996493,
+    "ast_hash": "a1c80d424b5d11844274b35efc382fb8",
     "semantic_hash": ""
   },
   "package-lock.json": {

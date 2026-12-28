@@ -111,6 +111,14 @@ export interface NormalPatternData {
   knots: NormalKnotType[][];
 }
 
+export type KnotTensionPreset = 'tight' | 'standard' | 'loose';
+
+export interface BraceletSizingConfig {
+  wristCm: number;
+  tieAllowanceCm: number;
+  tension: KnotTensionPreset;
+}
+
 export interface BraceletProject {
   id: string;
   title: string;
@@ -120,6 +128,7 @@ export interface BraceletProject {
   palette: ColorSwatch[];
   thumbnailDataUrl?: string;
   repeatCount?: number;
+  sizing?: BraceletSizingConfig;
   alpha?: AlphaPatternData;
   normal?: NormalPatternData;
 }
@@ -163,6 +172,40 @@ export interface YarnRequirement {
   estimatedMeters: number;
   estimatedCm: number;
   role?: 'base' | 'motif' | 'strand';
+}
+
+export interface StrandCutRequirement {
+  strandNumber: number;
+  colorId: string;
+  hex: string;
+  name: string;
+  code?: string;
+  label: string;
+  role: 'strand' | 'base' | 'motif';
+  activeKnots: number;
+  passiveKnots: number;
+  cutLengthCm: number;
+  foldedLoopCm: number;
+}
+
+export interface FullLengthBraceletPlan {
+  wristCm: number;
+  tieAllowanceCm: number;
+  tension: KnotTensionPreset;
+  rowsPerCm: number;
+  targetRows: number;
+  actualLengthCm: number;
+  baseRows: number;
+  fullRepeats: number;
+  remainderRows: number;
+  repeatCountToCover: number;
+  fullProject: BraceletProject;
+  strandCuts: StrandCutRequirement[];
+  colorTotals: YarnRequirement[];
+  totalKnots: number;
+  totalCm: number;
+  totalMeters: number;
+  estimatedSkeins: number;
 }
 
 export interface AlphaKnotCell {

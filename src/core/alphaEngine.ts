@@ -125,6 +125,7 @@ export function calculateAlphaYarn(
   const safeLengthCm = Math.max(8, braceletLengthCm);
   const tieAllowanceCm = 28;
   const baseWarpStrands = Math.max(1, alpha.cols);
+  const approxRepeats = Math.max(1, Math.round((safeLengthCm * 5.2) / Math.max(1, alpha.rows)));
   const requirements: YarnRequirement[] = [];
 
   for (const [colorId, knotCount] of counts.entries()) {
@@ -137,8 +138,9 @@ export function calculateAlphaYarn(
 
     if (isBase) {
       // Vertical core strands + optional weft passes where base color fills background knots
+      const scaledKnots = knotCount * approxRepeats;
       const coreCm = baseWarpStrands * (safeLengthCm + tieAllowanceCm);
-      const weftCm = knotCount > 0 ? knotCount * 1.15 + tieAllowanceCm * 0.6 : 0;
+      const weftCm = scaledKnots > 0 ? scaledKnots * 1.15 + tieAllowanceCm * 0.6 : 0;
       const estimatedCm = Math.round(coreCm + weftCm);
       requirements.push({
         colorId,
@@ -146,22 +148,23 @@ export function calculateAlphaYarn(
         name,
         code,
         label,
-        knotCount,
+        knotCount: scaledKnots,
         strandCount: baseWarpStrands,
         estimatedCm,
         estimatedMeters: Number((estimatedCm / 100).toFixed(2)),
         role: 'base',
       });
     } else {
-      const strandCount = Math.max(1, Math.ceil(knotCount / 140));
-      const estimatedCm = Math.round(knotCount * 1.45 + strandCount * (tieAllowanceCm * 0.9));
+      const scaledKnots = knotCount * approxRepeats;
+      const strandCount = Math.max(1, Math.ceil(scaledKnots / 140));
+      const estimatedCm = Math.round(scaledKnots * 1.45 + strandCount * (tieAllowanceCm * 0.9));
       requirements.push({
         colorId,
         hex,
         name,
         code,
         label,
-        knotCount,
+        knotCount: scaledKnots,
         strandCount,
         estimatedCm,
         estimatedMeters: Number((estimatedCm / 100).toFixed(2)),

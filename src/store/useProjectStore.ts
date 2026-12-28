@@ -7,6 +7,7 @@ import type {
   AlphaTool,
   ApplyCustomTemplateOptions,
   BraceletProject,
+  BraceletSizingConfig,
   ColorSwatch,
   CustomSymmetryTemplate,
   NormalKnotType,
@@ -28,6 +29,10 @@ import {
 } from '../core/customTemplates';
 import { buildNormalLoopClosure } from '../core/normalBridge';
 import { analyzeNormalLoop, generateSymmetryKnots } from '../core/normalEngine';
+import {
+  calculateFullLengthBraceletPlan,
+  normalizeBraceletSizing,
+} from '../core/wristSizing';
 import {
   autoSolveNormalFromPixels,
   extractNormalTargetGrid,
@@ -85,6 +90,10 @@ export function getProjectRepeatCount(project: BraceletProject): number {
   const raw = project.repeatCount ?? 2;
   if (!Number.isFinite(raw)) return 2;
   return Math.max(1, Math.min(12, Math.round(raw)));
+}
+
+export function getProjectSizing(project: BraceletProject): BraceletSizingConfig {
+  return normalizeBraceletSizing(project.sizing);
 }
 
 function readInitialSeamlessPreview(): boolean {
@@ -346,6 +355,8 @@ export interface ProjectStoreState {
   setProjectTitle: (title: string) => void;
   setPatternType: (patternType: PatternType) => void;
   setRepeatCount: (count: number) => void;
+  setProjectSizing: (patch: Partial<BraceletSizingConfig>) => void;
+  createFullLengthProject: () => Promise<BraceletProject | null>;
 
   // Alpha editing actions
   paintAlphaCell: (row: number, col: number, colorId?: string) => void;
@@ -718,6 +729,55 @@ export const useProjectStore = create<ProjectStoreState>()(
             return;
           }
           updateProject((draft) => ({ ...draft, repeatCount: safe }));
+        },
+
+        setProjectSizing: (patch) => {
+          updateProject((draft) => ({
+            ...draft,
+            sizing: normalizeBraceletSizing({
+              ...draft.sizing,
+              ...patch,
+            }),
+          }));
+        },
+
+        createFullLengthProject: async () => {
+          if (get().isDirty) {
+            await get().saveNow();
+          }
+          const current = get().project;
+          const sizing = getProjectSizing(current);
+          const plan = calculateFullLengthBraceletPlan(current, sizing);
+          const now = Date.now();
+          const fullCopy: BraceletProject = {
+            ...cloneProject(plan.fullProject),
+            id: createProjectId(),
+            title: `${current.title.trim() || 'Şablon'} (${plan.wristCm} cm Tam Boy)`.slice(0, 80),
+            createdAt: now,
+            updatedAt: now,
+            repeatCount: 1,
+            sizing: {
+              wristCm: plan.wristCm,
+              tieAllowanceCm: plan.tieAllowanceCm,
+              tension: plan.tension,
+            },
+          };
+          fullCopy.thumbnailDataUrl = buildThumbnailSafe(fullCopy);
+          const saved = await dbSaveProject(fullCopy);
+          const list = await listProjects();
+          set({
+            project: cloneProject(saved),
+            projectsList: list,
+            activeColorId: pickInitialColorId(saved),
+            normalTargetDraft: null,
+            normalMismatches: EMPTY_MISMATCHES,
+            isDirty: false,
+            saveStatus: 'saved',
+            hoveredStringIdx: null,
+            errorMessage: null,
+          });
+          clearUndoHistory();
+          return saved;
         },
 
         setPatternType: (patternType) => {

@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CircleDot, Columns2, Sparkles, Wand2, X } from 'lucide-react';
-import { getProjectRepeatCount, useProjectStore } from '../../store/useProjectStore';
-import { calculateAlphaYarn, computeAlphaPattern } from '../../core/alphaEngine';
+import {
+  getProjectRepeatCount,
+  getProjectSizing,
+  useProjectStore,
+} from '../../store/useProjectStore';
+import { computeAlphaPattern } from '../../core/alphaEngine';
 import {
   analyzeNormalLoop,
-  calculateNormalYarn,
   computeNormalPattern,
 } from '../../core/normalEngine';
+import { calculateFullLengthBraceletPlan } from '../../core/wristSizing';
 import {
   getAlphaLayoutMetrics,
   getNormalLayoutMetrics,
@@ -79,17 +83,14 @@ export function LivePreviewPanel() {
   }, [project.patternType, project.normal, project.palette]);
 
   const kpis = useMemo(() => {
+    const plan = calculateFullLengthBraceletPlan(project, getProjectSizing(project));
     if (project.patternType === 'alpha' && project.alpha) {
-      const yarn = calculateAlphaYarn(project.alpha, project.palette);
       const baseKnots = project.alpha.rows * project.alpha.cols;
-      const totalMeters = yarn.reduce((acc, item) => acc + item.estimatedMeters, 0);
-      return { baseKnots, totalKnots: baseKnots * repeatCount, totalMeters };
+      return { baseKnots, totalKnots: baseKnots * repeatCount, totalMeters: plan.totalMeters };
     }
     if (project.patternType === 'normal' && project.normal) {
-      const yarn = calculateNormalYarn(project.normal, project.palette);
       const baseKnots = project.normal.knots.reduce((acc, row) => acc + row.length, 0);
-      const totalMeters = yarn.reduce((acc, item) => acc + item.estimatedMeters, 0);
-      return { baseKnots, totalKnots: baseKnots * repeatCount, totalMeters };
+      return { baseKnots, totalKnots: baseKnots * repeatCount, totalMeters: plan.totalMeters };
     }
     return { baseKnots: 0, totalKnots: 0, totalMeters: 0 };
   }, [project, repeatCount]);

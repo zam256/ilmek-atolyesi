@@ -161,6 +161,24 @@ export async function importProjectJson(jsonText: string): Promise<BraceletProje
       ? Math.max(1, Math.min(12, Math.round(rawRepeat)))
       : undefined;
 
+  let sizing: BraceletProject['sizing'];
+  if (isRecord(candidate.sizing)) {
+    const rawWrist = Number(candidate.sizing.wristCm);
+    const rawTie = Number(candidate.sizing.tieAllowanceCm);
+    const rawTension = candidate.sizing.tension;
+    const wristCm = Number.isFinite(rawWrist)
+      ? Math.max(10, Math.min(26, Math.round(rawWrist * 2) / 2))
+      : 16.5;
+    const tieAllowanceCm = Number.isFinite(rawTie)
+      ? Math.max(16, Math.min(50, Math.round(rawTie)))
+      : 32;
+    const tension =
+      rawTension === 'tight' || rawTension === 'standard' || rawTension === 'loose'
+        ? rawTension
+        : 'standard';
+    sizing = { wristCm, tieAllowanceCm, tension };
+  }
+
   const project: BraceletProject = {
     id: createId('proj'),
     title,
@@ -171,6 +189,7 @@ export async function importProjectJson(jsonText: string): Promise<BraceletProje
     thumbnailDataUrl:
       typeof candidate.thumbnailDataUrl === 'string' ? candidate.thumbnailDataUrl : undefined,
     ...(repeatCount !== undefined ? { repeatCount } : {}),
+    ...(sizing ? { sizing } : {}),
   };
 
   if (isRecord(candidate.alpha)) {

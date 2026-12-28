@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "src/components/preview/PatternPreviewTab.tsx": {
-    "mtime": 1798474262.031932,
-    "seen": 1798474424.9996347,
-    "ast_hash": "7fd513362137512d1ad178a125e07f2f",
+    "mtime": 1798475323.9050925,
+    "seen": 1798475437.9553525,
+    "ast_hash": "e7213d99a43812285a47eb9122048c68",
     "semantic_hash": ""
   },
   "src/components/studio/LeftToolbar.tsx": {
@@ -72,15 +72,15 @@
     "semantic_hash": ""
   },
   "src/components/studio/LivePreviewPanel.tsx": {
-    "mtime": 1798469800.7400336,
-    "seen": 1798469874.5140724,
-    "ast_hash": "e3c6605e6a4db2d785627e6a90a5ffa1",
+    "mtime": 1798475267.3589973,
+    "seen": 1798475437.9553554,
+    "ast_hash": "692bc55cbdb23253d9ca1dc8197b560b",
     "semantic_hash": ""
   },
   "src/components/studio/RightInspector.tsx": {
-    "mtime": 1798474261.9219313,
-    "seen": 1798474424.999638,
-    "ast_hash": "4f70f95d464d53a2830280fa47785d59",
+    "mtime": 1798475323.7840946,
+    "seen": 1798475437.9553561,
+    "ast_hash": "d9eadb3e9a34cd32181af040c8370cb3",
     "semantic_hash": ""
   },
   "src/components/studio/StudioCanvas.tsx": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "src/core/alphaEngine.ts": {
-    "mtime": 1798471790.3657672,
-    "seen": 1798471957.953762,
-    "ast_hash": "c1690b5bfc4d8eb3ff0bbf96b2bb9746",
+    "mtime": 1798475203.6379888,
+    "seen": 1798475437.95536,
+    "ast_hash": "5cdd70bf002e1d23883284fcd2a154f6",
     "semantic_hash": ""
   },
   "src/core/canvasRenderer.ts": {
@@ -126,9 +126,9 @@
     "semantic_hash": ""
   },
   "src/core/exporter/pngExporter.ts": {
-    "mtime": 1798469689.0816915,
-    "seen": 1798469874.514081,
-    "ast_hash": "4e4cc0c551d0660442a596d1e30a221e",
+    "mtime": 1798475203.7529871,
+    "seen": 1798475437.9553652,
+    "ast_hash": "23c20740421458772b20e0a021c64808",
     "semantic_hash": ""
   },
   "src/core/exporter/svgExporter.ts": {
@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "src/data/presets.ts": {
-    "mtime": 1798400622.6974192,
-    "seen": 1798469020.2349348,
-    "ast_hash": "fc1574db86ea20b0cd0a3973904ea1e5",
+    "mtime": 1798475203.2979941,
+    "seen": 1798475437.9553752,
+    "ast_hash": "a9c619d898ad77698bcd97c656200f5e",
     "semantic_hash": ""
   },
   "src/index.css": {
@@ -186,21 +186,21 @@
     "semantic_hash": ""
   },
   "src/store/db.ts": {
-    "mtime": 1798471790.4867644,
-    "seen": 1798471957.9537766,
-    "ast_hash": "5591f041de76675a1d483a5df8d75eee",
+    "mtime": 1798475203.4109924,
+    "seen": 1798475437.9553778,
+    "ast_hash": "dc12ea5f7c6634e110239a490997db15",
     "semantic_hash": ""
   },
   "src/store/useProjectStore.ts": {
-    "mtime": 1798474261.8139305,
-    "seen": 1798474424.9996583,
-    "ast_hash": "9150a799acc06bc2b9c157fca03d2b2c",
+    "mtime": 1798475407.583716,
+    "seen": 1798475437.955379,
+    "ast_hash": "e5aaa6b6880644dfa9f2f1bbaf83e99f",
     "semantic_hash": ""
   },
   "src/types/bracelet.ts": {
-    "mtime": 1798471748.8857846,
-    "seen": 1798471957.9537785,
-    "ast_hash": "517c523cbcf9cf893b7ff7213fab7798",
+    "mtime": 1798475203.1679962,
+    "seen": 1798475437.9553797,
+    "ast_hash": "330a9707720d81bdb09e41d6b174b6ec",
     "semantic_hash": ""
   },
   "src/types/desktop.d.ts": {
@@ -279,6 +279,12 @@
     "mtime": 1798474261.5809288,
     "seen": 1798474424.9996493,
     "ast_hash": "a1c80d424b5d11844274b35efc382fb8",
+    "semantic_hash": ""
+  },
+  "src/core/wristSizing.ts": {
+    "mtime": 1798475203.5259905,
+    "seen": 1798475437.9553719,
+    "ast_hash": "abdab73db29f35ce88abf4653aeeabd2",
     "semantic_hash": ""
   },
   "package-lock.json": {

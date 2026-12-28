@@ -13,17 +13,23 @@ import {
   Plus,
   Repeat,
   RotateCcw,
+  Ruler,
   Trash2,
   Wand2,
   X,
 } from 'lucide-react';
-import { getProjectRepeatCount, useProjectStore } from '../../store/useProjectStore';
+import {
+  getProjectRepeatCount,
+  getProjectSizing,
+  useProjectStore,
+} from '../../store/useProjectStore';
 import { CURATED_PALETTES, getSwatchLetter } from '../../data/palettes';
 import { buildNormalLoopClosure } from '../../core/normalBridge';
 import {
   analyzeNormalLoop,
   computeNormalPattern,
 } from '../../core/normalEngine';
+import { calculateFullLengthBraceletPlan } from '../../core/wristSizing';
 import { computeNormalTemplatePreviewRows } from '../../core/customTemplates';
 import type {
   AlphaSymmetryMode,
@@ -252,6 +258,7 @@ export function RightInspector() {
   const hiddenBuiltinTemplates = useProjectStore((s) => s.hiddenBuiltinTemplates);
 
   const setActiveColorId = useProjectStore((s) => s.setActiveColorId);
+  const setActiveTab = useProjectStore((s) => s.setActiveTab);
   const setRepeatCount = useProjectStore((s) => s.setRepeatCount);
   const toggleSeamlessPreview = useProjectStore((s) => s.toggleSeamlessPreview);
   const resizeAlpha = useProjectStore((s) => s.resizeAlpha);
@@ -289,6 +296,11 @@ export function RightInspector() {
   const [templateFeedback, setTemplateFeedback] = useState<string | null>(null);
 
   const repeatCount = getProjectRepeatCount(project);
+  const sizing = getProjectSizing(project);
+  const wristPlan = useMemo(
+    () => calculateFullLengthBraceletPlan(project, sizing),
+    [project, sizing],
+  );
   const activeCustomTemplates = useMemo(
     () => customTemplates.filter((t) => t.patternType === project.patternType),
     [customTemplates, project.patternType],
@@ -1141,6 +1153,36 @@ export function RightInspector() {
                 )}
               </div>
             ) : null}
+
+            {/* Compact wrist-size summary linking to full-length cut calculator */}
+            <div
+              className="flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5"
+              style={{ backgroundColor: 'var(--panel)', borderColor: 'var(--border)' }}
+            >
+              <div className="min-w-0 leading-tight">
+                <div className="flex items-center gap-1 text-[10.5px] font-semibold" style={{ color: 'var(--text-bright)' }}>
+                  <Ruler className="h-3 w-3 shrink-0" style={{ color: 'var(--amber-text)' }} />
+                  <span className="truncate font-mono-num">
+                    Bilek {sizing.wristCm} cm → {wristPlan.targetRows} sat.
+                  </span>
+                </div>
+                <div className="font-mono-num text-[9.5px]" style={{ color: 'var(--muted-soft)' }}>
+                  {wristPlan.totalMeters.toFixed(2)} m toplam ip
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('preview')}
+                className="focus-ring shrink-0 cursor-pointer rounded-md border px-2 py-1 text-[10px] font-semibold transition-colors hover:bg-[var(--elevated-hover)]"
+                style={{
+                  backgroundColor: 'var(--amber-surface)',
+                  borderColor: 'var(--border-amber)',
+                  color: 'var(--amber-text)',
+                }}
+              >
+                Tam Boy & Kesim
+              </button>
+            </div>
           </div>
         </section>
 

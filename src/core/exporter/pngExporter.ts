@@ -1,4 +1,4 @@
-import { computeAlphaPattern } from '../alphaEngine';
+import { calculateAlphaYarn, computeAlphaPattern } from '../alphaEngine';
 import {
   getAlphaLayoutMetrics,
   getNormalLayoutMetrics,
@@ -9,7 +9,7 @@ import type {
   ExportHighResPngFn,
   ExportResult,
 } from '../contracts';
-import { computeNormalPattern } from '../normalEngine';
+import { calculateNormalYarn, computeNormalPattern } from '../normalEngine';
 import { getSwatchLetter } from '../../data/palettes';
 import type {
   BraceletProject,
@@ -510,7 +510,7 @@ export const exportHighResPng: ExportHighResPngFn = async (
 
   if (project.patternType === 'alpha' && project.alpha) {
     const computation = computeAlphaPattern(project.alpha, project.palette);
-    yarn = computation.yarn;
+    yarn = calculateAlphaYarn(project.alpha, project.palette, project.sizing?.wristCm);
     const baseCellSize = computation.cols > 22 ? 24 : 30;
     const metrics = getAlphaLayoutMetrics(computation.cols, computation.rows * repeatCount, {
       cellSize: baseCellSize,
@@ -533,7 +533,7 @@ export const exportHighResPng: ExportHighResPngFn = async (
     };
   } else if (project.patternType === 'normal' && project.normal) {
     const computation = computeNormalPattern(project.normal, project.palette);
-    yarn = computation.yarn;
+    yarn = calculateNormalYarn(project.normal, project.palette, project.sizing?.wristCm);
     const cellW = computation.stringCount > 16 ? 34 : 40;
     const cellH = 38;
     const metrics = getNormalLayoutMetrics(computation.stringCount, computation.rows * repeatCount, {

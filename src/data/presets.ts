@@ -220,6 +220,7 @@ export function cloneProject(project: BraceletProject): BraceletProject {
   return {
     ...project,
     palette: project.palette.map((s) => ({ ...s })),
+    sizing: project.sizing ? { ...project.sizing } : undefined,
     alpha: project.alpha
       ? {
           ...project.alpha,

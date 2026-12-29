@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Expand, Minus, Pause, Play, Plus, RotateCcw, Video, X } from 'lucide-react';
+import { Expand, Minus, Pause, Play, Plus, RotateCcw, X } from 'lucide-react';
 import { getProjectRepeatCount, getProjectSizing, useProjectStore } from '../../store/useProjectStore';
-import { downloadExportResult, slugifyFilename } from '../../core/exporter/pngExporter';
 import { loadViewer, modelFor, type SceneOptions, type Viewer } from './model';
 import './viewer.css';
 
@@ -9,7 +8,7 @@ const defaults: SceneOptions = {
   form: 'Halka', fiber: 'Muline', skin: '#c98965', quality: 'Orta', backdrop: 'Stüdyo',
 };
 
-export function BraceletViewer() {
+export function BraceletViewer({onReady, busy=false}: {onReady?:(viewer:Viewer|null)=>void; busy?:boolean}) {
   const project = useProjectStore(s => s.project);
   const canvas = useRef<HTMLCanvasElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -19,7 +18,6 @@ export function BraceletViewer() {
   const [wide, setWide] = useState(false);
   const [spin, setSpin] = useState(false);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState('');
   const [ready, setReady] = useState(false);
   const model = useMemo(() => modelFor({ ...project, repeatCount: getProjectRepeatCount(project) }, options.form, cm),
     [project, cm, options.form]);
@@ -51,18 +49,10 @@ export function BraceletViewer() {
   }, [viewer, model, options, busy]);
   useEffect(() => viewer?.spin(spin), [spin, viewer]);
 
-  async function save(video: boolean) {
-    if (!viewer || busy || !ready) return;
-    setError('');
-    setBusy(video ? 'Bir tur kaydediliyor…' : 'PNG hazırlanıyor…');
-    try {
-      const blob = video ? await viewer.video() : await viewer.photo();
-      if (!blob.size) throw new Error();
-      await downloadExportResult({ blob, mimeType: blob.type,
-        filename: slugifyFilename(project.title + '-3b', video ? 'webm' : 'png') });
-    } catch { setError('Dosya oluşturulamadı. Grafik veya video desteğini kontrol edin.'); }
-    finally { setBusy(''); }
-  }
+  useEffect(()=>{
+    onReady?.(ready ? viewer ?? null : null);
+    return ()=>onReady?.(null);
+  },[onReady,ready,viewer]);
 
   function select(key: 'fiber' | 'quality' | 'backdrop', label: string, choices: string[]) {
     return <label>{label}<select value={options[key]} onChange={e => setOptions({ ...options, [key]: e.target.value })}>
@@ -85,7 +75,7 @@ export function BraceletViewer() {
           {spin ? <Pause size={15}/> : <Play size={15}/>}
         </button>
       </fieldset>
-      {(error || busy || !viewer) && <p role="status">{error || busy || 'Model hazırlanıyor…'}</p>}
+      {(error || busy || !viewer) && <p role="status">{error || (busy ? 'PNG hazırlanıyor…' : 'Model hazırlanıyor…')}</p>}
     </div>
     <fieldset disabled={!!busy} className="b3-controls">
       {wide && <h2>3B Görünüm</h2>}
@@ -103,10 +93,6 @@ export function BraceletViewer() {
       <small>Sürükleyerek döndürün. Tekerlekle yakınlaşın. Sağ tuşla kaydırın.</small>
       {wide && <small>{options.form === 'Düz' ? 'Stüdyo tekrar sayısı kullanılır.' :
         'Desen bilek çevresine göre tekrarlanır veya kısaltılır. Ölçü değişikliği yalnızca önizlemeye uygulanır.'}</small>}
-      <div className="b3-row">
-        <button disabled={!ready} title="Uzun kenarı 2560 piksel olan görseli kaydet" onClick={() => save(false)}><Camera size={14}/> PNG</button>
-        <button disabled={!ready} title="8 saniyelik dönüş videosunu kaydet" onClick={() => save(true)}><Video size={14}/> WebM</button>
-      </div>
     </fieldset>
   </dialog>;
 }

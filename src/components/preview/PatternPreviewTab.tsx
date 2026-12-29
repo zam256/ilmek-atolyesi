@@ -7,9 +7,7 @@ import {
   CircleDot,
   Columns2,
   Download,
-  FileCode2,
   Grid3x3,
-  Image as ImageIcon,
   Layers,
   LayoutGrid,
   Minus,
@@ -52,9 +50,7 @@ import {
 } from '../../core/normalEngine';
 import { computeAlphaPattern } from '../../core/alphaEngine';
 import { calculateFullLengthBraceletPlan } from '../../core/wristSizing';
-import { downloadExportResult, exportHighResPng } from '../../core/exporter/pngExporter';
 import { WeavingPanel } from './WeavingPanel';
-import { exportVectorSvg } from '../../core/exporter/svgExporter';
 
 const VIEW_MODES: Array<{ id: PreviewViewMode; label: string; icon: React.ReactNode }> = [
   { id: 'weave', label: 'Canlı Örme', icon: <ListChecks className="h-4 w-4" /> },
@@ -137,7 +133,6 @@ export const PatternPreviewTab: React.FC = () => {
   const [showTassels, setShowTassels] = useState<boolean>(true);
   const [orientation, setOrientation] = useState<'vertical' | 'horizontal'>('vertical');
   const [realisticZoom, setRealisticZoom] = useState<number>(1.0);
-  const [exportingFormat, setExportingFormat] = useState<'png' | 'svg' | null>(null);
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   // Diagram pan/zoom UI state (synced with refs for 60fps canvas rendering)
@@ -1093,39 +1088,6 @@ export const PatternPreviewTab: React.FC = () => {
     }
   }, [project.patternType, alphaDiagramStyle]);
 
-  const handleQuickExport = useCallback(
-    async (format: 'png' | 'svg') => {
-      setExportingFormat(format);
-      try {
-        const opts = {
-          scale: 2 as const,
-          includeLegend: true,
-          includeYarnGuide: true,
-          includeGrid: showGrid,
-          includeArrows: showArrows,
-          includeTitle: true,
-          realistic: viewMode === 'bracelet',
-          theme,
-          background: 'theme' as const,
-          repeatCount: effectiveRepeatCount,
-        };
-        const result =
-          format === 'png'
-            ? await exportHighResPng(effectiveProject, opts)
-            : await exportVectorSvg(effectiveProject, opts);
-        if (!(await downloadExportResult(result))) return;
-        showToast('success', `${format.toUpperCase()} dosyası indirildi: ${result.filename}`);
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : `${format.toUpperCase()} dışa aktarım hatası.`;
-        showToast('error', message);
-      } finally {
-        setExportingFormat(null);
-      }
-    },
-    [effectiveProject, showGrid, showArrows, viewMode, theme, effectiveRepeatCount, showToast],
-  );
-
   const dimensionLabel = fullLengthView
     ? project.patternType === 'alpha' && project.alpha
       ? `${project.alpha.cols} × ${fullLengthPlan.targetRows} (~${fullLengthPlan.actualLengthCm} cm Tam Boy)`
@@ -1286,28 +1248,6 @@ export const PatternPreviewTab: React.FC = () => {
           </button>
         </div>
 
-        {/* Quick Export Buttons */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={exportingFormat !== null}
-            onClick={() => void handleQuickExport('png')}
-            className="focus-ring flex items-center gap-1.5 rounded-xl bg-[var(--elevated)] hover:bg-[var(--elevated-hover)] border border-[var(--border-strong)] px-3 py-1.5 text-xs font-semibold text-[var(--text-bright)] transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <ImageIcon className="h-3.5 w-3.5 text-[var(--amber-text)]" />
-            <span>{exportingFormat === 'png' ? 'İndiriliyor...' : 'PNG'}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={exportingFormat !== null}
-            onClick={() => void handleQuickExport('svg')}
-            className="focus-ring flex items-center gap-1.5 rounded-xl bg-[var(--petrol)] hover:bg-[var(--petrol-hover)] border border-[var(--petrol-border)] px-3 py-1.5 text-xs font-semibold text-[var(--petrol-text-on)] transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <FileCode2 className="h-3.5 w-3.5" />
-            <span>{exportingFormat === 'svg' ? 'İndiriliyor...' : 'SVG'}</span>
-          </button>
-        </div>
       </div>
 
       {/* Main Preview Stage */}

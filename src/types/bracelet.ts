@@ -10,7 +10,6 @@ export type AlphaTool = 'pen' | 'eraser' | 'fill' | 'eyedropper' | 'pan';
 
 export type NormalTool = 'FK' | 'BK' | 'FBK' | 'BFK' | 'rotate' | 'pan';
 
-export type ExportAnimationMode = 'row-by-row' | 'knot-by-knot' | 'showcase';
 
 export type PreviewViewMode = 'bracelet' | 'diagram' | 'split' | 'weave';
 
@@ -316,22 +315,6 @@ export interface ExportStaticOptions {
   repeatCount: number;
   width?: number;
   height?: number;
-}
-
-export interface ExportAnimationOptions {
-  mode: ExportAnimationMode;
-  width: number;
-  height: number;
-  fps: number;
-  durationSeconds: number;
-  repeatCount: number;
-  theme: ThemeMode;
-  includeTitle: boolean;
-  includeRowCounter: boolean;
-  includeProgressBar: boolean;
-  realistic: boolean;
-  quality: 'draft' | 'standard' | 'high';
-  format: 'gif' | 'webm';
 }
 
 export type NormalHoverState =

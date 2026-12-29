@@ -1,0 +1,19 @@
+.il-tools { display:grid; gap:5px; font-size:12px; }
+.il-tools button,.il-tools select,.il-tools input:not([type=checkbox]) { display:flex; align-items:center; gap:9px; border:1px solid var(--border-strong); border-radius:8px; background:var(--elevated); padding:7px 10px; cursor:pointer; color:var(--text); }
+.il-tools button:hover {border-color:var(--amber)}
+.il-tools>button svg {color:var(--amber-text)}
+.il-tools dialog[open] {display:flex; flex-direction:column; gap:15px; margin:auto; width:min(610px,90vw); padding:22px; background:var(--panel); color:var(--text); border:1px solid var(--border-strong); border-radius:16px; font-size:14px; max-height:85vh; overflow:auto}
+.il-tools dialog::backdrop {background:#080604b8}
+.il-tools header,.il-line,.il-choice {display:flex; align-items:center; justify-content:space-between; gap:10px}
+.il-tools h2 {font:600 19px var(--font-display)}
+.il-tools label {min-width:0; flex:1; font-size:13px}
+.il-tools select,.il-tools input:not([type=checkbox]) {width:100%;margin-top:6px;min-width:0}
+.il-tools input[type=color] {height:36px}
+.il-tools input:not([type]) {cursor:text}
+.il-tools input {accent-color:var(--amber)}
+.il-tools .il-primary {background:var(--amber);color:var(--amber-ink);justify-content:center;font-weight:600;padding:11px}
+.il-tools button:disabled {opacity:.5}
+.il-tools p {color:var(--muted);font-size:13px}
+.il-tools canvas {width:100%;background:var(--canvas-bg);border-radius:12px;flex-shrink:0}
+.il-choice i {height:24px;width:24px;flex-shrink:0;border-radius:50%}
+.il-warning {background:var(--amber-surface);padding:10px;border-radius:8px}

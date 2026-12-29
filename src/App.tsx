@@ -58,7 +58,7 @@ function WorkspaceOverlayDrawer({
   const title = isLibrary ? 'Şablon Kütüphanesi' : 'Dışa Aktarma Stüdyosu';
   const subtitle = isLibrary
     ? 'Kayıtlı projelerinizi açın, çoğaltın veya yeni şablon başlatın'
-    : 'Yüksek çözünürlüklü PNG, vektörel SVG, animasyonlu GIF ve WebM üretin';
+    : 'PNG, SVG ve PDF · Tek desen veya desen kitapçığı';
   const returnLabel = {
     photo: 'Fotoğrafa Dön',
     generator: 'Desen Üreticiye Dön',

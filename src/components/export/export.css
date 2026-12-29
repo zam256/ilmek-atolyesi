@@ -1,0 +1,31 @@
+.out { display:grid; grid-template-columns:320px minmax(0,1fr);height:100%;font-size:13px;background:var(--bg-subtle);color:var(--text) }
+.out-side,.out-stage {display:flex;flex-direction:column;min-width:0;min-height:0}
+.out-side { background:var(--panel);border-right:1px solid var(--border) }
+.out-settings {display:flex;flex-direction:column;gap:14px;overflow:auto;flex:1;padding:20px}
+.out h3 {font:600 15px var(--font-display)}
+.out h3:not(:first-child){border-top:1px solid var(--border);padding-top:14px}
+.out p {font-size:13px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.out-side button,.out-stage>header button,.out-side select,.out-side input[type=text] {display:flex;align-items:center;justify-content:center;gap:8px;background:var(--elevated);color:var(--text);padding:8px;border:1px solid var(--border-strong);border-radius:8px;cursor:pointer;font-weight:500}
+.out-side input[type=text]{cursor:text}
+.out-side label {display:flex;align-items:center;gap:9px;cursor:pointer}
+.out-side select {margin-left:auto;min-width:148px}
+.out-side input {accent-color:var(--amber)}
+.out-row,.out-item,.out-stage>header {display:flex;align-items:center;gap:6px}
+.out-row button {flex:1}
+.out button:disabled {opacity:.45;cursor:default}
+.out-side button[aria-pressed=true],.out-side button:hover:not(:disabled),.out-stage>header button:hover {border-color:var(--border-amber);color:var(--amber-text);background:var(--amber-surface)}
+.out-item label {flex:1;min-width:0;overflow-wrap:anywhere}
+.out-item button {padding:5px}
+.out-side footer {padding:16px 20px;border-top:1px solid var(--border)}
+.out-side footer p {margin-bottom:10px}
+.out-side footer button {width:100%;background:var(--amber);color:var(--amber-ink);font-weight:700;padding:11px}
+.out-stage>header {padding:12px 18px;border-bottom:1px solid var(--border);flex-shrink:0}
+.out-stage>header strong {flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.out-canvas {overflow:auto;flex:1;display:flex;padding:16px;background:var(--canvas-bg)}
+.out-canvas>* {flex-shrink:0;margin:auto}
+.out-canvas img {max-width:100%;max-height:100%;object-fit:contain}
+.out-canvas[data-zoom=true] img {max-height:none;max-width:none}
+.out-canvas[data-zoom=true] .pdf-preview {zoom:1}
+.out-stage .b3[open][data-wide=false] {flex-direction:row}
+.out-stage .b3-controls {width:204px}
+@media(max-height:820px){.out-canvas[data-zoom=false] .pdf-preview {zoom:.45}}

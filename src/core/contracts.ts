@@ -7,7 +7,6 @@ import type {
   AlphaPatternData,
   BraceletProject,
   ColorSwatch,
-  ExportAnimationOptions,
   ExportStaticOptions,
   NormalComputation,
   NormalHitResult,
@@ -311,14 +310,6 @@ export interface ExportResult {
   mimeType: string;
 }
 
-export interface RenderAnimationFrameOptions {
-  project: BraceletProject;
-  progress: number;
-  frameIndex: number;
-  totalFrames: number;
-  exportOptions: ExportAnimationOptions;
-}
-
 export type ExportHighResPngFn = (
   project: BraceletProject,
   options: ExportStaticOptions,
@@ -330,29 +321,7 @@ export type ExportVectorSvgFn = (
   options: ExportStaticOptions,
 ) => Promise<ExportResult>;
 
-export type RenderAnimationFrameFn = (
-  ctx: CanvasRenderingContext2D,
-  options: RenderAnimationFrameOptions,
-) => void;
-
-export type ExportAnimatedGifFn = (
-  project: BraceletProject,
-  options: ExportAnimationOptions,
-  onProgress?: ExportProgressCallback,
-  signal?: AbortSignal,
-) => Promise<ExportResult>;
-
-export type ExportWebmVideoFn = (
-  project: BraceletProject,
-  options: ExportAnimationOptions,
-  onProgress?: ExportProgressCallback,
-  signal?: AbortSignal,
-) => Promise<ExportResult>;
-
 export interface ExporterContract {
   exportHighResPng: ExportHighResPngFn;
   exportVectorSvg: ExportVectorSvgFn;
-  renderAnimationFrame: RenderAnimationFrameFn;
-  exportAnimatedGif: ExportAnimatedGifFn;
-  exportWebmVideo: ExportWebmVideoFn;
 }

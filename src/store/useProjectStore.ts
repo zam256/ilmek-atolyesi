@@ -1,3 +1,4 @@
+import { changeColors } from '../core/studioTools';
 import { create } from 'zustand';
 import { temporal } from 'zundo';
 import type {
@@ -44,7 +45,6 @@ import {
   deleteCustomTemplate as dbDeleteCustomTemplate,
   deleteProject as dbDeleteProject,
   duplicateProject as dbDuplicateProject,
-  exportProjectJson,
   parseProjectJson,
   listCustomTemplates,
   listProjects,
@@ -353,7 +353,6 @@ export interface ProjectStoreState {
   duplicateProjectById: (id: string) => Promise<BraceletProject | undefined>;
   deleteProjectById: (id: string) => Promise<void>;
   importProjectFromJson: (jsonText: string) => Promise<BraceletProject>;
-  exportCurrentProjectJson: () => string;
   saveNow: () => Promise<void>;
 
   // Project metadata & mode
@@ -409,6 +408,7 @@ export interface ProjectStoreState {
 
   // Palette actions
   addSwatch: (swatch: Omit<ColorSwatch, 'id'> & { id?: string }) => ColorSwatch;
+  replaceColors: (from:string,to:string,swap:boolean)=>void;
   updateSwatch: (id: string, patch: Partial<Omit<ColorSwatch, 'id'>>) => void;
   removeSwatch: (id: string) => void;
   applyPresetPalette: (paletteId: string) => void;
@@ -691,7 +691,6 @@ export const useProjectStore = create<ProjectStoreState>()(
           return saved;
         },
 
-        exportCurrentProjectJson: () => exportProjectJson(get().project),
 
         saveNow: async () => {
           if (autoSaveTimer) {
@@ -1340,6 +1339,12 @@ export const useProjectStore = create<ProjectStoreState>()(
           });
           set({ activeColorId: swatch.id });
           return swatch;
+        },
+
+        replaceColors: (from,to,swap) => {
+          const ids=get().project.palette.map(c=>c.id);
+          if(from!==to && ids.includes(from) && ids.includes(to))
+            updateProject(draft=>changeColors(draft,from,to,swap),{...clearDraftPatch(),activeColorId:to});
         },
 
         updateSwatch: (id, patch) => {

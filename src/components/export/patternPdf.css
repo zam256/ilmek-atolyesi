@@ -97,3 +97,8 @@
 .pdf-wide .pdf-chip { font-size: 7pt; border-radius: .45mm; letter-spacing: -.05em; }
 .pdf-chart .pdf-chip:has(small) { flex-direction: column; gap: 0; line-height: 1; }
 .pdf-chart .pdf-chip small { font-size: 7pt; }
+.pdf-entry {display:grid;grid-template-columns:minmax(0,1fr) 30mm 12mm;align-items:center;height:11mm;border-bottom:1px solid #ccc}
+.pdf-entry b {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.pdf-entry strong {text-align:right}
+.pdf-sheet header h1 {font-size:17pt}
+.pdf-preview {color-scheme:light;color:#171717;font:10pt/1.25 "IBM Plex Sans",sans-serif;zoom:.67}

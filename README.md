@@ -7,8 +7,8 @@
 - **Alpha Modu:** Hızlı kare çizim editörü ve **BraceletBook** tarzı düğüm & ip yolu şablonu (üstte dikey baz ip ilmekleri, kenardan giren `A/B/C...` motif şeritleri, yuvarlak düğümler içinde vektör `→`/`←` okları ve 60 FPS hover ip takibi).
 - **Normal Modu:** Kenar kenara oturan **45° çapraz baklava karo editörü**, boyalı renklerden otomatik `FK`/`BK`/`FBK`/`BFK` düğüm ve başlangıç ip dizilimi çözücüsü (`normalSolver`), üstte sürükle-bırak başlangıç ip sırası ve 60 FPS ip takibi.
 - **Stüdyo İçi Canlı Önizleme:** Sekme değiştirmeden hem **Düğüm Şablonu** hem **Gerçekçi Prosedürel İp Dokulu Bileklik** önizlemesi (`Gerçekçi | Şablon | İkisi`).
-- **Tek Merkezli Arayüz:** İnce üst bar (`Stüdyo | Tam Şablon`), açılır `Kütüphane` (IndexedDB / Dexie, 4 hazır şablon, JSON içe/dışa aktarım) ve `Dışa Aktar` çekmeceleri.
-- **Dışa Aktarım:** Yüksek çözünürlüklü PNG (`1x–4x`), vektörel SVG, Web Worker tabanlı animasyonlu **GIF** (`modern-gif`) ve **WebM** video (`Satır Satır`, `Düğüm Düğüm`, `Vitrin`).
+- **Tek Merkezli Arayüz:** İnce üst bar (`Stüdyo | Tam Şablon`), açılır `Kütüphane` (IndexedDB / Dexie, 4 hazır şablon, JSON içe aktarım) ve `Dışa Aktar` çekmeceleri.
+- **Dışa Aktarım:** Yüksek çözünürlüklü PNG (`1x–4x`), vektörel SVG ve A4 PDF (tek desen veya kitapçık).
 - **Çevrimdışı Masaüstü (Electron):** Portsuz `app://ilmek-atolyesi` protokolü, gömülü `@fontsource` fontları, pencere durumu hafızası ve yerel **Kaydet** iletişim kutusu.
 
 ## Geliştirme ve Masaüstü Komutları

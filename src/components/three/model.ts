@@ -57,7 +57,6 @@ export interface Viewer {
   spin(active: boolean): void;
   zoom(factor: number): void;
   photo(): Promise<Blob>;
-  video(): Promise<Blob>;
   dispose(): void;
 }
 export async function loadViewer(): Promise<{ createViewer: (canvas: HTMLCanvasElement) => Viewer }> {

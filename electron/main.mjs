@@ -28,7 +28,7 @@ if (typeof app.setDesktopName === 'function') {
   app.setDesktopName('ilmek-atolyesi.desktop');
 }
 
-// Portsuz, güvenli özel protokol (Dexie IndexedDB + ES Module Web Worker + MediaRecorder destekli)
+// Portsuz, güvenli özel protokol (Dexie IndexedDB + ES Module Web Worker destekli)
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'app',
@@ -113,10 +113,7 @@ function getSaveFilters(filename) {
   if (ext === '.pdf') return [{ name: 'A4 PDF', extensions: ['pdf'] }];
   if (ext === '.png') return [{ name: 'PNG Görseli', extensions: ['png'] }];
   if (ext === '.svg') return [{ name: 'Vektörel SVG', extensions: ['svg'] }];
-  if (ext === '.gif') return [{ name: 'Animasyonlu GIF', extensions: ['gif'] }];
-  if (ext === '.webm') return [{ name: 'WebM Video', extensions: ['webm'] }];
-  if (ext === '.json') return [{ name: 'JSON Şablon Dosyası', extensions: ['json'] }];
-  return [{ name: 'Tüm Dosyalar', extensions: ['*'] }];
+  throw new Error('Yalnızca PNG, SVG ve PDF kaydedilebilir.');
 }
 
 function registerAppProtocol() {

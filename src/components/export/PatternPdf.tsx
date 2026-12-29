@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { computeNormalPattern } from '../../core/normalEngine';
@@ -154,11 +155,35 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
   ));
 }
 
-export async function exportPatternPdf(options: PrintOptions) {
-  const plan = options.fullLength
-    ? calculateFullLengthBraceletPlan(options.project)
-    : calculateRepeatPlan(options.project, options.repeats);
-  const pages = printSheets(plan, options);
+export function patternDocument(projects: BraceletProject[], options: Omit<PrintOptions,'project'>, title?:string) {
+  const sections=projects.map(project=>{
+    const plan=options.fullLength ? calculateFullLengthBraceletPlan(project) : calculateRepeatPlan(project,options.repeats);
+    return {project,pages:printSheets(plan,{...options,project})};
+  });
+  const pages:React.ReactNode[]=[];
+  if(title){
+    const perSheet=18;
+    const count=Math.ceil(sections.length/perSheet);
+    let start=count+1;
+    for(let i=0;i<count;i++){
+      pages.push(<article key={'index'+i} className="pdf-sheet" style={{'--pdf-accent':options.monochrome?'#222':'#15585d'} as React.CSSProperties}>
+        <header><div><b>İLMEK ATÖLYESİ</b><span>Desen kitapçığı</span></div><h1>{title}</h1><p>{sections.length} desen</p></header>
+        <div className="pdf-subhead"><h2>İçindekiler</h2><span>Başlangıç sayfası</span></div>
+        {sections.slice(i*perSheet,(i+1)*perSheet).map(({project,pages},j)=>{
+          const page=start;
+          start+=pages.length;
+          return <div key={project.id} className="pdf-entry"><b>{i*perSheet+j+1}. {project.title}</b><span>{project.patternType==='alpha'?'Alpha':'Normal'}</span><strong>{page}</strong></div>
+        })}
+      </article>);
+    }
+  }
+  for(const section of sections) section.pages.forEach((page,i)=>{
+    pages.push(<Fragment key={section.project.id+'-'+i}>{page}</Fragment>);
+  });
+  return pages;
+}
+
+export async function exportPatternPdf(pages:React.ReactNode[], title:string) {
   const host = document.createElement('div');
   host.id = 'pattern-print';
   host.setAttribute('aria-hidden', 'true');
@@ -172,7 +197,7 @@ export async function exportPatternPdf(options: PrintOptions) {
       return;
     }
     const bytes = await window.ilmekDesktop.printPatternPdf();
-    const filename = slugifyFilename(options.project.title, 'pdf');
+    const filename = slugifyFilename(title, 'pdf');
     const saved = await downloadExportResult({
       blob: new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
       filename,

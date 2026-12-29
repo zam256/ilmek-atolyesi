@@ -82,19 +82,6 @@ export async function duplicateProject(id: string): Promise<BraceletProject | un
   return copy;
 }
 
-export function exportProjectJson(project: BraceletProject): string {
-  return JSON.stringify(
-    {
-      schema: 'ilmek-atolyesi/project',
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      project,
-    },
-    null,
-    2,
-  );
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }

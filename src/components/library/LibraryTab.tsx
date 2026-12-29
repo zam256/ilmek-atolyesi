@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CheckCircle2,
   Copy,
-  FileDown,
   FileUp,
   FolderOpen,
   Grid,
@@ -14,8 +13,6 @@ import {
 } from 'lucide-react';
 import type { BraceletProject, PatternType } from '../../types/bracelet';
 import { useProjectStore } from '../../store/useProjectStore';
-import { downloadExportResult } from '../../core/exporter/pngExporter';
-import { exportProjectJson } from '../../store/db';
 import { generateThumbnailDataUrl } from '../../core/canvasRenderer';
 
 type FilterMode = 'all' | PatternType;
@@ -39,31 +36,6 @@ function formatRelativeTimeTr(timestamp: number): string {
   } catch {
     return new Date(timestamp).toLocaleDateString('tr-TR');
   }
-}
-
-function slugifyFilename(title: string): string {
-  const map: Record<string, string> = {
-    ç: 'c',
-    ğ: 'g',
-    ı: 'i',
-    ö: 'o',
-    ş: 's',
-    ü: 'u',
-    Ç: 'c',
-    Ğ: 'g',
-    İ: 'i',
-    Ö: 'o',
-    Ş: 's',
-    Ü: 'u',
-  };
-  const replaced = title
-    .split('')
-    .map((ch) => map[ch] ?? ch)
-    .join('')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return replaced || 'bileklik-sablon';
 }
 
 function getDimensionsLabel(project: BraceletProject): string {
@@ -216,22 +188,6 @@ export const LibraryTab: React.FC = () => {
     },
     [deleteProjectById, showToast],
   );
-
-  const handleDownload = async (project: BraceletProject) => {
-    const current = useProjectStore.getState().project;
-    const source = project.id === current.id ? current : project;
-    const mimeType = 'application/json;charset=utf-8';
-    try {
-      const saved = await downloadExportResult({
-        blob: new Blob([exportProjectJson(source)], { type: mimeType }),
-        filename: `${slugifyFilename(source.title)}.json`,
-        mimeType,
-      });
-      if (saved) showToast('success', `"${source.title}" JSON olarak indirildi.`);
-    } catch (err) {
-      showToast('error', err instanceof Error ? err.message : 'JSON kaydedilemedi.');
-    }
-  };
 
   const handleImportChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -539,15 +495,6 @@ export const LibraryTab: React.FC = () => {
                           className="focus-ring rounded-xl bg-[var(--elevated)] hover:bg-[var(--elevated-hover)] border border-[var(--border)] p-1.5 text-[var(--muted)] hover:text-[var(--text-bright)] transition-colors cursor-pointer"
                         >
                           <Copy className="h-3.5 w-3.5" />
-                        </button>
-
-                        <button
-                          type="button"
-                          title="JSON İndir"
-                          onClick={() => void handleDownload(proj)}
-                          className="focus-ring rounded-xl bg-[var(--elevated)] hover:bg-[var(--elevated-hover)] border border-[var(--border)] p-1.5 text-[var(--muted)] hover:text-[var(--petrol-ink)] transition-colors cursor-pointer"
-                        >
-                          <FileDown className="h-3.5 w-3.5" />
                         </button>
 
                         <button

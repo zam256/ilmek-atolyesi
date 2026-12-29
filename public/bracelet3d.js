@@ -265,7 +265,7 @@ export function createViewer(canvas) {
   light(0xd7eaff,1.12,5,2,3);
   light(0xffecd7,2,-3,1,-4);
   const ctx=canvas.getContext('2d');
-  let object, currentModel, options, bg, frame=0, auto=false, start=0, drag, recording, dead=false;
+  let object, currentModel, options, bg, frame=0, auto=false, start=0, drag, dead=false;
   let zoom=1, dx=0, dy=0, yaw=0, pitch=0, roll=0;
   function draw() {
     if(!object || dead) return;
@@ -304,7 +304,7 @@ export function createViewer(canvas) {
     bg=null;
     draw();
   }
-  const observer=new ResizeObserver(()=>{if(!recording) resize()});
+  const observer=new ResizeObserver(()=>{resize()});
   observer.observe(canvas);
   function reset(redraw=true) {
     const flat=options.form==='Düz', arm=options.form==='Bilekte';
@@ -328,20 +328,18 @@ export function createViewer(canvas) {
     if(on) frame=requestAnimationFrame(tick);
   }
   function magnify(factor) {
-    if(recording) return;
     zoom=Math.min(48,Math.max(.42,zoom*factor));
     draw();
   }
   canvas.onwheel=e=>{e.preventDefault(); magnify(Math.exp(-e.deltaY*.0013))};
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerdown=e=>{
-    if(recording) return;
     canvas.setPointerCapture(e.pointerId);
     drag={x:e.clientX,y:e.clientY,pan:e.shiftKey||e.button===2};
   };
   canvas.onlostpointercapture=()=>{drag=null};
   canvas.onpointermove=e=>{
-    if(!drag || recording) return;
+    if(!drag) return;
     const x=e.clientX-drag.x,y=e.clientY-drag.y;
     drag.x=e.clientX; drag.y=e.clientY;
     if(drag.pan){dx+=x/canvas.clientWidth;dy+=y/canvas.clientHeight}
@@ -352,42 +350,9 @@ export function createViewer(canvas) {
     const w=canvas.clientWidth, h=canvas.clientHeight;
     return [w,h].map(n=>Math.max(2,2*Math.round(n*size/Math.max(w,h)/2)));
   }
-  async function video() {
-    const initial=yaw, wasAuto=auto;
-    spin(false);
-    let stream;
-    try {
-      resize(...dimensions(1080));
-      stream=canvas.captureStream(24);
-      const chunks=[];
-      const recorder=new MediaRecorder(stream,{mimeType:'video/webm',videoBitsPerSecond:6000000});
-      return await new Promise((resolve,reject)=>{
-        recording={recorder,reject};
-        recorder.ondataavailable=e=>{if(e.data.size) chunks.push(e.data)};
-        recorder.onstop=()=>resolve(new Blob(chunks,{type:'video/webm'}));
-        recorder.onerror=()=>reject(new Error('Video oluşturulamadı.'));
-        recorder.start();
-        const from=performance.now();
-        function rotate(now) {
-          if(dead || recorder.state!=='recording') return;
-          const t=Math.min(1,(now-from)/8000);
-          yaw=initial+tau*t;
-          draw();
-          if(t<1) frame=requestAnimationFrame(rotate);
-          else recorder.stop();
-        }
-        frame=requestAnimationFrame(rotate);
-      });
-    } finally {
-      stream?.getTracks().forEach(track=>track.stop());
-      recording=null;
-      yaw=initial;
-      if(!dead){resize();spin(wasAuto)}
-    }
-  }
   return {
     update(model,opt) {
-      if(dead || recording) return;
+      if(dead) return;
       if(currentModel===model && options===opt) return;
       const changed=opt.form!==options?.form;
       currentModel=model;
@@ -398,7 +363,7 @@ export function createViewer(canvas) {
       if(changed) reset(false);
       resize();
     },
-    reset, spin, zoom:magnify, video,
+    reset, spin, zoom:magnify,
     async photo(){
       try {
         resize(...dimensions(2560));
@@ -409,10 +374,6 @@ export function createViewer(canvas) {
       dead=true;
       observer.disconnect();
       cancelAnimationFrame(frame);
-      if(recording){
-        recording.reject(new Error('Kayıt durduruldu.'));
-        if(recording.recorder.state==='recording') recording.recorder.stop();
-      }
       canvas.onwheel=canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=canvas.oncontextmenu=null;
       if(object) release(object.group);
       renderer.dispose();

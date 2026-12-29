@@ -22,6 +22,32 @@ const DEV_URL = process.env.ILMEK_DEV_URL?.trim() || '';
 
 const APP_ORIGIN = 'app://ilmek-atolyesi';
 const DEFAULT_WINDOW = { width: 1400, height: 880 };
+const MAX_SAVE_BYTES = 50 * 1024 * 1024;
+const CONTENT_SECURITY_POLICY =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';";
+
+function isAllowedOrigin(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.origin === APP_ORIGIN) return true;
+    if (DEV_URL && parsed.origin === new URL(DEV_URL).origin) return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function openSafeExternal(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || ''));
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      shell.openExternal(parsed.toString()).catch(() => {});
+    }
+  } catch {
+    // Geçersiz URL'leri sessizce reddet
+  }
+}
 
 app.setName('ilmek-atolyesi');
 if (typeof app.setDesktopName === 'function') {
@@ -162,14 +188,21 @@ function registerAppProtocol() {
       const mimeType = MIME_TYPES[ext] || 'application/octet-stream';
       const data = await fs.readFile(targetFile);
 
+      const headers = {
+        'Content-Type': mimeType,
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+        'Cache-Control': targetFile.includes(`${path.sep}assets${path.sep}`)
+          ? 'public, max-age=31536000, immutable'
+          : 'no-cache',
+      };
+      if (ext === '.html') {
+        headers['Content-Security-Policy'] = CONTENT_SECURITY_POLICY;
+      }
+
       return new Response(data, {
         status: 200,
-        headers: {
-          'Content-Type': mimeType,
-          'Cache-Control': targetFile.includes(`${path.sep}assets${path.sep}`)
-            ? 'public, max-age=31536000, immutable'
-            : 'no-cache',
-        },
+        headers,
       });
     } catch (err) {
       console.error('[app://ilmek-atolyesi]', err);
@@ -193,11 +226,18 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('file:save', async (event, payload = {}) => {
+    if (event.senderFrame !== event.sender.mainFrame) {
+      throw new Error('Geçersiz dosya kayıt isteği.');
+    }
     const win = BrowserWindow.fromWebContents(event.sender) || mainWindow;
     const safeName = sanitizeFilename(payload?.defaultFilename);
     const data = payload?.data;
 
-    if (!data || typeof data.byteLength !== 'number') {
+    if (
+      !(data instanceof Uint8Array) ||
+      data.byteLength === 0 ||
+      data.byteLength > MAX_SAVE_BYTES
+    ) {
       throw new Error('Kaydedilecek dosya verisi geçersiz.');
     }
 
@@ -211,11 +251,7 @@ function registerIpcHandlers() {
       return { canceled: true };
     }
 
-    const buf = Buffer.from(
-      data instanceof Uint8Array
-        ? data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)
-        : data,
-    );
+    const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
     await fs.writeFile(filePath, buf);
     return {
       canceled: false,
@@ -349,20 +385,19 @@ async function createWindow() {
 
   mainWindow = win;
 
+  win.webContents.on('will-attach-webview', (event) => {
+    event.preventDefault();
+  });
+
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://') || url.startsWith('http://')) {
-      shell.openExternal(url).catch(() => {});
-    }
+    openSafeExternal(url);
     return { action: 'deny' };
   });
 
   win.webContents.on('will-navigate', (event, url) => {
-    const allowedOrigin = DEV_URL ? new URL(DEV_URL).origin : APP_ORIGIN;
-    if (!url.startsWith(allowedOrigin)) {
+    if (!isAllowedOrigin(url)) {
       event.preventDefault();
-      if (url.startsWith('https://') || url.startsWith('http://')) {
-        shell.openExternal(url).catch(() => {});
-      }
+      openSafeExternal(url);
     }
   });
 
@@ -427,14 +462,15 @@ if (!gotLock) {
 
     session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
       if (permission === 'clipboard-sanitized-write') {
-        return typeof requestingOrigin === 'string' && requestingOrigin.startsWith(APP_ORIGIN);
+        return isAllowedOrigin(requestingOrigin);
       }
       return false;
     });
 
-    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
       if (permission === 'clipboard-sanitized-write') {
-        return callback(true);
+        const requestingUrl = details?.requestingUrl || wc?.getURL() || '';
+        return callback(isAllowedOrigin(requestingUrl));
       }
       return callback(false);
     });

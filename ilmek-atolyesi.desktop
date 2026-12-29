@@ -2,8 +2,8 @@
 Type=Application
 Name=İlmek Atölyesi
 Comment=Alpha ve Normal arkadaş bilekliği şablon stüdyosu
-Exec="/home/ibrahim/Belgeler/Yapay Zeka Üretim Motoru/bileklik-sablon/baslat.sh"
-Icon=/home/ibrahim/Belgeler/Yapay Zeka Üretim Motoru/bileklik-sablon/public/icon.png
+Exec=ilmek-atolyesi
+Icon=ilmek-atolyesi
 Terminal=false
 Categories=Graphics;Utility;
 StartupWMClass=ilmek-atolyesi

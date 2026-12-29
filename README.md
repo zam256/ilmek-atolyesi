@@ -11,48 +11,48 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/02-giris-desen-secimi.png" alt="Başlangıç ve Hazır Desenler" />
       <br />
-      <sub><strong>Başlangıç &amp; Hazır Desenler</strong> — Hazır motiflerle hızlı başlangıç ve proje kısayolları</sub>
+      <sub><strong>Başlangıç &amp; Hazır Desenler</strong> — Anadolu yıldızı, Deniz dalgası ve Minik kalplerle tek tıkla başla; kayıtlı projelerine ve üretim araçlarına hızla ulaş</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/03-studyo-alpha-acik-tema.png" alt="Alpha Piksel Stüdyosu (Açık Tema)" />
       <br />
-      <sub><strong>Alpha Piksel Stüdyosu (Açık Tema)</strong> — Izgara editörü ve canlı önizleme</sub>
+      <sub><strong>Alpha Piksel Stüdyosu (Açık Tema)</strong> — İsim ve motif desenlerini kare ızgarada boya, sağdaki panelde düğüm şablonu ile gerçekçi ip dokusunu anlık izle</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/04-canli-orme.png" alt="Canlı Örme Takibi" />
       <br />
-      <sub><strong>Canlı Örme Takibi</strong> — Adım adım düğüm ilerlemesi ve otomatik kayıt</sub>
+      <sub><strong>Canlı Örme Takibi</strong> — Sıra sırasını kaybetmeden sarı halkadaki düğümü tamamla, hangi iki ipi kullanacağını gör ve ilerlemeni otomatik sakla</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/05-tam-sablon-yan-yana.png" alt="Teknik Şablon ve Gerçekçi Simülatör" />
       <br />
-      <sub><strong>Teknik Şablon &amp; Gerçekçi Simülatör</strong> — Düğüm diyagramı ve ip dokusu yan yana</sub>
+      <sub><strong>Teknik Şablon &amp; Gerçekçi Simülatör</strong> — Düğüm diyagramını ip izleme ve kesintisiz döngü kontrolüyle bitmiş bilekliğin yanında incele</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/06-3b-gorunum.png" alt="3B Bileklik Önizleme" />
       <br />
-      <sub><strong>3B Bileklik Önizleme</strong> — Düz, halka ve bilekte etkileşimli 3B görünüm</sub>
+      <sub><strong>3B Bileklik Önizleme</strong> — Tasarımını düz, halka ya da bilekte döndürerek ip türünü ve bilek çevresi uyumunu örmeden önce dene</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/07-3b-dugum-rehberi.png" alt="3B Düğüm Rehberi" />
       <br />
-      <sub><strong>3B Düğüm Rehberi</strong> — FK / BK / FBK / BFK için adım adım 3B animasyon</sub>
+      <sub><strong>3B Düğüm Rehberi</strong> — FK, BK, FBK ve BFK düğümlerinin nasıl atıldığını farklı kamera açıları ve hızlarda adım adım öğren</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/08-desen-uretici.png" alt="Otomatik Desen Üretici" />
       <br />
-      <sub><strong>Otomatik Desen Üretici</strong> — Tarif, simetri ve renk uyumuyla galeri üretimi</sub>
+      <sub><strong>Otomatik Desen Üretici</strong> — Tarif yazarak veya simetri, zorluk ve renk uyumu ayarlayarak tek tıkla 12 özgün bileklik deseni üret</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/09-disa-aktar-pdf.png" alt="Dışa Aktarma Stüdyosu — A4 PDF" />
       <br />
-      <sub><strong>Dışa Aktarma Stüdyosu (A4 PDF)</strong> — Vektörel düğüm şablonu, tema ve kitapçık çıktısı</sub>
+      <sub><strong>Dışa Aktarma Stüdyosu (A4 PDF)</strong> — Vektörel düğüm şablonunu, renk anahtarını ve ip kesim listesini tek desen ya da kitapçık olarak kaydet</sub>
     </td>
   </tr>
 </table>
@@ -100,3 +100,9 @@ npm run build:win     # NSIS kurulum ve portable exe -> release/
 ```
 
 `v*` etiketleri gönderildiğinde GitHub Actions (`.github/workflows/release.yml`) **Linux** (`ubuntu-latest`) ve **Windows** (`windows-latest`) kurulum paketlerini otomatik olarak derleyip GitHub Release'e yükler. (macOS hedefi içermez.)
+
+## Lisans ve Üçüncü Taraf Bileşenler
+
+Uygulamada kullanılan açık kaynak kütüphanelerin, gömülü yazı tiplerinin ve Three.js sürümünün lisans bilgileri [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md) dosyasında yer almaktadır.
+
+Uygulama içindeki **DMC®** renk numaraları yalnızca ip rengi uyumluluğu ve referans amaçlıdır; İlmek Atölyesi’nin DMC ile resmi bir bağlantısı yoktur.

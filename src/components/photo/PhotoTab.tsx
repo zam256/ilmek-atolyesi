@@ -89,6 +89,9 @@ export function PhotoTab() {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
         throw new Error('PNG, JPEG veya WebP biçiminde bir görsel seçin.');
       }
+      if (file.size > 25 * 1024 * 1024) {
+        throw new Error('Görsel dosyası çok büyük (en fazla 25 MB desteklenir).');
+      }
       const bitmap = await createImageBitmap(file);
       try {
         if (id !== request.current) return;

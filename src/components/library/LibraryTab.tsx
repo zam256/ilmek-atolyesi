@@ -197,6 +197,9 @@ export const LibraryTab: React.FC = () => {
       if (!file) return;
       setIsBusy(true);
       try {
+        if (file.size > 5 * 1024 * 1024) {
+          throw new Error('JSON dosyası çok büyük (en fazla 5 MB desteklenir).');
+        }
         const text = await file.text();
         const imported = await importProjectFromJson(text);
         showToast('success', `"${imported.title}" içe aktarıldı.`);

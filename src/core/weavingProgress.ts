@@ -82,19 +82,31 @@ export function clearLegacyWeaveKeysForProject(projectId: string): void {
   }
 }
 
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const SESSION_KEY_PATTERN = /^(alpha|normal):(full|repeat):\d+:\d*:\d+$/;
+const MAX_WEAVING_SESSIONS = 32;
+
+function isSafeSessionKey(key: string): boolean {
+  return !FORBIDDEN_KEYS.has(key) && key.length <= 80;
+}
+
 export function cloneWeavingState(
   weaving?: BraceletWeavingState,
 ): BraceletWeavingState | undefined {
   if (!weaving) return undefined;
-  const sessions: Record<string, WeavingProgressEntry> = {};
+  const sessions: Record<string, WeavingProgressEntry> = Object.create(null);
   for (const [key, entry] of Object.entries(weaving.sessions ?? {})) {
-    if (!entry) continue;
+    if (!entry || !isSafeSessionKey(key)) continue;
     sessions[key] = { ...entry };
   }
+  const safeLastModeKey =
+    weaving.lastModeKey !== undefined && isSafeSessionKey(weaving.lastModeKey)
+      ? weaving.lastModeKey
+      : undefined;
   return {
-    ...(weaving.lastModeKey !== undefined ? { lastModeKey: weaving.lastModeKey } : {}),
+    ...(safeLastModeKey !== undefined ? { lastModeKey: safeLastModeKey } : {}),
     ...(weaving.lastFullLength !== undefined ? { lastFullLength: weaving.lastFullLength } : {}),
-    sessions,
+    sessions: { ...sessions },
   };
 }
 
@@ -209,9 +221,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function sanitizeWeavingState(raw: unknown): BraceletWeavingState | undefined {
   if (!isRecord(raw) || !isRecord(raw.sessions)) return undefined;
-  const sessions: Record<string, WeavingProgressEntry> = {};
+  const sessions: Record<string, WeavingProgressEntry> = Object.create(null);
   let count = 0;
   for (const [key, value] of Object.entries(raw.sessions)) {
+    if (count >= MAX_WEAVING_SESSIONS) break;
+    if (!isSafeSessionKey(key) || !SESSION_KEY_PATTERN.test(key)) continue;
     if (!isRecord(value)) continue;
     const total = Number(value.total);
     const done = Number(value.done);
@@ -231,15 +245,18 @@ export function sanitizeWeavingState(raw: unknown): BraceletWeavingState | undef
       done,
       total,
       fullLength: Boolean(value.fullLength),
-      repeatCount: Number.isInteger(repeatCount) && repeatCount >= 1 ? repeatCount : 1,
-      rowsLength: Number.isInteger(rowsLength) && rowsLength >= 0 ? rowsLength : 0,
+      repeatCount: Number.isInteger(repeatCount) && repeatCount >= 1 ? Math.min(repeatCount, 12) : 1,
+      rowsLength: Number.isInteger(rowsLength) && rowsLength >= 0 ? Math.min(rowsLength, 1000) : 0,
       updatedAt: Number.isFinite(updatedAt) && updatedAt > 0 ? updatedAt : Date.now(),
     };
     count += 1;
   }
   if (count === 0) return undefined;
+  const plainSessions: Record<string, WeavingProgressEntry> = { ...sessions };
   const lastModeKey =
-    typeof raw.lastModeKey === 'string' && sessions[raw.lastModeKey]
+    typeof raw.lastModeKey === 'string' &&
+    isSafeSessionKey(raw.lastModeKey) &&
+    Object.prototype.hasOwnProperty.call(plainSessions, raw.lastModeKey)
       ? raw.lastModeKey
       : undefined;
   const lastFullLength =
@@ -247,6 +264,6 @@ export function sanitizeWeavingState(raw: unknown): BraceletWeavingState | undef
   return {
     ...(lastModeKey !== undefined ? { lastModeKey } : {}),
     ...(lastFullLength !== undefined ? { lastFullLength } : {}),
-    sessions,
+    sessions: plainSessions,
   };
 }

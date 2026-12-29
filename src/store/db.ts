@@ -108,20 +108,40 @@ function isValidNormalKnot(value: unknown): value is NormalKnotType {
   return value === 'FK' || value === 'BK' || value === 'FBK' || value === 'BFK';
 }
 
+const MAX_IMPORT_JSON_CHARS = 5 * 1024 * 1024;
+const MAX_PALETTE_COLORS = 64;
+const MAX_ALPHA_COLS = 64;
+const MAX_ALPHA_ROWS = 300;
+const MAX_NORMAL_STRINGS = 48;
+const MAX_NORMAL_ROWS = 300;
+
 function validatePalette(raw: unknown): ColorSwatch[] {
-  if (!Array.isArray(raw) || raw.length === 0) {
-    throw new Error('Proje paleti boş veya geçersiz.');
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_PALETTE_COLORS) {
+    throw new Error('Proje paleti boş, geçersiz veya çok büyük.');
   }
   return raw.map((item, idx) => {
     if (!isRecord(item) || typeof item.id !== 'string' || !isValidHex(item.hex)) {
       throw new Error(`Geçersiz renk kartelası öğesi (#${idx + 1}).`);
     }
+    const id = item.id.trim().slice(0, 64);
+    const name =
+      typeof item.name === 'string' && item.name.trim()
+        ? item.name.trim().slice(0, 64)
+        : `Renk ${idx + 1}`;
+    const code =
+      typeof item.code === 'string' && item.code.trim()
+        ? item.code.trim().slice(0, 32)
+        : undefined;
+    const label =
+      typeof item.label === 'string' && item.label.trim()
+        ? item.label.trim().slice(0, 8)
+        : undefined;
     return {
-      id: item.id,
+      id,
       hex: item.hex.toUpperCase(),
-      name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : `Renk ${idx + 1}`,
-      code: typeof item.code === 'string' ? item.code : undefined,
-      label: typeof item.label === 'string' ? item.label : undefined,
+      name,
+      code,
+      label,
     };
   });
 }
@@ -130,6 +150,10 @@ function validatePalette(raw: unknown): ColorSwatch[] {
  * Validate before the store generates the thumbnail and writes the project once.
  */
 export function parseProjectJson(jsonText: string): BraceletProject {
+  if (typeof jsonText !== 'string' || jsonText.length > MAX_IMPORT_JSON_CHARS) {
+    throw new Error('JSON dosyası çok büyük (en fazla 5 MB desteklenir).');
+  }
+
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonText);
@@ -163,7 +187,7 @@ export function parseProjectJson(jsonText: string): BraceletProject {
   const now = Date.now();
   const title =
     typeof candidate.title === 'string' && candidate.title.trim()
-      ? candidate.title.trim()
+      ? candidate.title.trim().slice(0, 120)
       : 'İçe Aktarılan Şablon';
 
   const rawRepeat = Number(candidate.repeatCount);
@@ -199,8 +223,8 @@ export function parseProjectJson(jsonText: string): BraceletProject {
     createdAt: now,
     updatedAt: now,
     palette,
-    thumbnailDataUrl:
-      typeof candidate.thumbnailDataUrl === 'string' ? candidate.thumbnailDataUrl : undefined,
+    // Dış JSON içindeki thumbnailDataUrl güvenilir kabul edilmez; uygulama güvenle yeniden üretir.
+    thumbnailDataUrl: undefined,
     ...(repeatCount !== undefined ? { repeatCount } : {}),
     ...(sizing ? { sizing } : {}),
     ...(weaving ? { weaving } : {}),
@@ -219,7 +243,9 @@ export function parseProjectJson(jsonText: string): BraceletProject {
       !Number.isInteger(cols) ||
       !Number.isInteger(rows) ||
       cols < 1 ||
+      cols > MAX_ALPHA_COLS ||
       rows < 1 ||
+      rows > MAX_ALPHA_ROWS ||
       !Array.isArray(rawGrid) ||
       rawGrid.length !== rows
     ) {
@@ -243,7 +269,9 @@ export function parseProjectJson(jsonText: string): BraceletProject {
       !Number.isInteger(stringCount) ||
       !Number.isInteger(rows) ||
       stringCount < 2 ||
+      stringCount > MAX_NORMAL_STRINGS ||
       rows < 1 ||
+      rows > MAX_NORMAL_ROWS ||
       !Array.isArray(rawStrings) ||
       rawStrings.length !== stringCount ||
       !Array.isArray(rawKnots) ||

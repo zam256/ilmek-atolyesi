@@ -79,6 +79,10 @@ function escapeXml(raw: string): string {
     .replace(/'/g, '&apos;');
 }
 
+function safeHex(raw: string, fallback = '#888888'): string {
+  return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : fallback;
+}
+
 function getSvgPaletteTokens(options: GeneratePatternSvgOptions) {
   const isDark =
     options.background === 'obsidian'
@@ -216,7 +220,7 @@ function buildLegendSvg(
     const ink = getContrastArrowColor(item.hex);
 
     parts.push(
-      `<circle cx="${ix + 10}" cy="${iy + 10}" r="9.5" fill="${item.hex}" stroke="${tokens.border}" stroke-width="1"/>`,
+      `<circle cx="${ix + 10}" cy="${iy + 10}" r="9.5" fill="${safeHex(item.hex)}" stroke="${tokens.border}" stroke-width="1"/>`,
     );
     parts.push(
       `<text x="${ix + 10}" y="${iy + 13.5}" text-anchor="middle" fill="${ink}" font-size="9.5" font-weight="700" font-family="Space Grotesk, sans-serif">${escapeXml(item.label)}</text>`,
@@ -371,7 +375,7 @@ export function generatePatternSvg(
         `<path d="${d}" fill="none" stroke="${tokens.casing}" stroke-width="${(stringW + 1.8).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`,
       );
       layers.push(
-        `<path d="${d}" fill="none" stroke="${sp.hex}" stroke-width="${stringW.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="${d}" fill="none" stroke="${safeHex(sp.hex)}" stroke-width="${stringW.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`,
       );
     }
 
@@ -388,7 +392,7 @@ export function generatePatternSvg(
       const ink = getContrastArrowColor(sp.hex);
       const tabD = `M ${(cx - halfTab).toFixed(2)} ${botY.toFixed(2)} L ${(cx - halfTab).toFixed(2)} ${(topY + halfTab).toFixed(2)} A ${halfTab.toFixed(2)} ${halfTab.toFixed(2)} 0 0 1 ${(cx + halfTab).toFixed(2)} ${(topY + halfTab).toFixed(2)} L ${(cx + halfTab).toFixed(2)} ${botY.toFixed(2)} Z`;
       layers.push(
-        `<path d="${tabD}" fill="${sp.hex}" stroke="${tokens.border}" stroke-width="1"/>`,
+        `<path d="${tabD}" fill="${safeHex(sp.hex)}" stroke="${tokens.border}" stroke-width="1"/>`,
       );
       layers.push(
         `<text x="${cx.toFixed(2)}" y="${(topY + (botY - topY) * 0.58).toFixed(2)}" text-anchor="middle" fill="${ink}" font-size="11" font-weight="700" font-family="Space Grotesk, sans-serif">${escapeXml(label)}</text>`,
@@ -404,7 +408,7 @@ export function generatePatternSvg(
         const c = knotCenters[r]?.[i];
         if (!c) continue;
         layers.push(
-          `<circle cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="${knotR.toFixed(2)}" fill="${knot.winnerHex}" stroke="${tokens.casing}" stroke-width="1.3"/>`,
+          `<circle cx="${c.x.toFixed(2)}" cy="${c.y.toFixed(2)}" r="${knotR.toFixed(2)}" fill="${safeHex(knot.winnerHex)}" stroke="${tokens.casing}" stroke-width="1.3"/>`,
         );
         if (includeArrows) {
           layers.push(
@@ -592,14 +596,14 @@ export function generatePatternSvg(
         `<path d="${d}" fill="none" stroke="${casingHex}" stroke-opacity="${casingOpacity}" stroke-width="${casingW.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`,
       );
       layers.push(
-        `<path d="${d}" fill="none" stroke="${thread.hex}" stroke-width="${strandW.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`,
+        `<path d="${d}" fill="none" stroke="${safeHex(thread.hex)}" stroke-width="${strandW.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/>`,
       );
     }
 
     const pillLabel = labelMap.get(thread.colorId) ?? thread.label;
     const pillInk = getContrastArrowColor(thread.hex);
     layers.push(
-      `<rect x="${pillX.toFixed(2)}" y="${pillY.toFixed(2)}" width="${pillW}" height="${pillH}" rx="${(pillH * 0.5).toFixed(2)}" fill="${thread.hex}" stroke="${tokens.isDark ? '#F6EBCB' : tokens.border}" stroke-opacity="${tokens.isDark ? '0.52' : '1'}" stroke-width="0.95"/>`,
+      `<rect x="${pillX.toFixed(2)}" y="${pillY.toFixed(2)}" width="${pillW}" height="${pillH}" rx="${(pillH * 0.5).toFixed(2)}" fill="${safeHex(thread.hex)}" stroke="${tokens.isDark ? '#F6EBCB' : tokens.border}" stroke-opacity="${tokens.isDark ? '0.52' : '1'}" stroke-width="0.95"/>`,
     );
     layers.push(
       `<text x="${(pillX + pillW * 0.5).toFixed(2)}" y="${(pillCy + 3.2).toFixed(2)}" text-anchor="middle" fill="${pillInk}" font-size="${thread.isBase ? '9.5' : '9'}" font-weight="700" font-family="Space Grotesk, IBM Plex Sans, sans-serif">${escapeXml(pillLabel)}</text>`,
@@ -620,7 +624,7 @@ export function generatePatternSvg(
       const ink = getContrastArrowColor(cell.hex);
 
       layers.push(
-        `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${knotR.toFixed(2)}" fill="${cell.hex}" stroke="${knotStroke}" stroke-opacity="${knotStrokeOpacity}" stroke-width="1.15"/>`,
+        `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${knotR.toFixed(2)}" fill="${safeHex(cell.hex)}" stroke="${knotStroke}" stroke-opacity="${knotStrokeOpacity}" stroke-width="1.15"/>`,
       );
 
       if (includeArrows) {

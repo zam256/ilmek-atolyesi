@@ -442,6 +442,18 @@ export interface ProjectStoreState {
 
 const initialProject = makeInitialProject();
 
+// A different project starts with its own drawing and preview state.
+const editorDefaults = {
+  alphaTool: 'pen',
+  normalTool: 'rotate',
+  normalEditorStyle: 'pixels',
+  normalPixelTool: 'pen',
+  mirrorH: false,
+  mirrorV: false,
+  previewFullLength: false,
+  hoveredStringIdx: null,
+} as const;
+
 export const useProjectStore = create<ProjectStoreState>()(
   temporal(
     (set, get) => {
@@ -497,24 +509,17 @@ export const useProjectStore = create<ProjectStoreState>()(
         saveStatus: 'saved',
         theme: readInitialTheme(),
         activeTab: 'home',
-        alphaTool: 'pen',
-        normalTool: 'rotate',
-        normalEditorStyle: 'pixels',
-        normalPixelTool: 'pen',
+        ...editorDefaults,
         normalTargetDraft: null,
         normalMismatches: EMPTY_MISMATCHES,
         activeColorId: pickInitialColorId(initialProject),
-        mirrorH: false,
-        mirrorV: false,
         showArrows: true,
         showGrid: true,
         realisticView: false,
-        previewFullLength: false,
         alphaDiagramStyle: 'pixels',
         showLivePreview: true,
         seamlessPreview: readInitialSeamlessPreview(),
         preferSeamlessSolve: true,
-        hoveredStringIdx: null,
         errorMessage: null,
 
         initialize: async () => {
@@ -529,6 +534,7 @@ export const useProjectStore = create<ProjectStoreState>()(
               projectsList: projects,
               customTemplates,
               project: cloneProject(active),
+              ...editorDefaults,
               activeColorId: pickInitialColorId(active),
               isInitialized: true,
               isDirty: false,
@@ -569,12 +575,12 @@ export const useProjectStore = create<ProjectStoreState>()(
             set({
               project: cloned,
               projectsList: projects,
+              ...editorDefaults,
               activeColorId: pickInitialColorId(cloned),
               normalTargetDraft: null,
               normalMismatches: EMPTY_MISMATCHES,
               isDirty: false,
               saveStatus: 'saved',
-              hoveredStringIdx: null,
               errorMessage: null,
             });
             clearUndoHistory();
@@ -612,13 +618,13 @@ export const useProjectStore = create<ProjectStoreState>()(
           set({
             project: cloneProject(saved),
             projectsList: list,
+            ...editorDefaults,
             activeColorId: pickInitialColorId(saved),
             normalTargetDraft: null,
             normalMismatches: [],
             isDirty: false,
             saveStatus: 'saved',
             activeTab: 'studio',
-            ...(design && { previewFullLength: false, alphaTool: 'pen' as const, mirrorH: false, mirrorV: false }),
             errorMessage: null,
           });
           clearUndoHistory();
@@ -645,6 +651,7 @@ export const useProjectStore = create<ProjectStoreState>()(
               set({
                 project: next,
                 projectsList: list,
+                ...editorDefaults,
                 activeColorId: pickInitialColorId(next),
                 normalTargetDraft: null,
                 normalMismatches: [],
@@ -658,6 +665,7 @@ export const useProjectStore = create<ProjectStoreState>()(
               set({
                 project: next,
                 projectsList: seeded,
+                ...editorDefaults,
                 activeColorId: pickInitialColorId(next),
                 normalTargetDraft: null,
                 normalMismatches: [],
@@ -680,6 +688,7 @@ export const useProjectStore = create<ProjectStoreState>()(
           set({
             project: cloneProject(saved),
             projectsList: list,
+            ...editorDefaults,
             activeColorId: pickInitialColorId(saved),
             normalTargetDraft: null,
             normalMismatches: [],
@@ -730,6 +739,7 @@ export const useProjectStore = create<ProjectStoreState>()(
         },
 
         setRepeatCount: (count) => {
+          if (get().previewFullLength) set({ previewFullLength: false });
           const safe = Math.max(1, Math.min(12, Math.round(Number.isFinite(count) ? count : 1)));
           if (getProjectRepeatCount(get().project) === safe && get().project.repeatCount === safe) {
             return;
@@ -772,12 +782,12 @@ export const useProjectStore = create<ProjectStoreState>()(
           set({
             project: cloneProject(saved),
             projectsList: list,
+            ...editorDefaults,
             activeColorId: pickInitialColorId(saved),
             normalTargetDraft: null,
             normalMismatches: EMPTY_MISMATCHES,
             isDirty: false,
             saveStatus: 'saved',
-            hoveredStringIdx: null,
             errorMessage: null,
           });
           clearUndoHistory();

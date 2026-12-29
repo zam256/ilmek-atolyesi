@@ -1,5 +1,6 @@
 import {useState,useRef,useEffect,useMemo} from 'react';
 import {Type,Replace,ClipboardCheck,X} from 'lucide-react';
+import {getSwatchLetter} from '../../data/palettes';
 import {useProjectStore} from '../../store/useProjectStore';
 import {changeColors, inspectPattern, textPattern} from '../../core/studioTools';
 import {renderRealisticBracelet} from '../../core/canvasRenderer';
@@ -78,12 +79,12 @@ function Tool({tool,close}:{tool:number;close:()=>void}){
   }
   function colorChoice(name:string,value:string,set:(v:string)=>void){
     return <label>{name}<div className="il-choice"><i style={{background:p.palette.find(c=>c.id===value)?.hex}}/>
-      <select value={value} onChange={e=>set(e.target.value)}>{p.palette.map(c=><option key={c.id} value={c.id}>{c.label} · {c.name}</option>)}</select></div></label>;
+      <select value={value} onChange={e=>set(e.target.value)}>{p.palette.map((c,i)=><option key={c.id} value={c.id}>{c.label || getSwatchLetter(i)} · {c.name}</option>)}</select></div></label>;
   }
   const count=(id:string)=>p.patternType==='normal'?p.normal!.initialStrings.filter(c=>c===id).length:p.alpha!.grid.flat().filter(c=>c===id).length;
   return <>
     {tool===0?<><label>Metin<input maxLength={30} value={text} onChange={e=>setText(e.target.value)}/></label>
-      <div className="il-line">{['♥','★','+','-','/','.','!'].map(char=><button key={char} onClick={()=>setText(text+char)}>{char}</button>)}</div>
+      <div className="il-line">{['♥','★','+','-','/','.','!'].map(char=><button key={char} disabled={text.length + char.length > 30} onClick={()=>setText(text+char)}>{char}</button>)}</div>
       <div className="il-line">
         <label>Harf boyutu<select value={scale} onChange={e=>setScale(+e.target.value)}><option value={1}>Küçük</option><option value={2}>Büyük</option></select></label>
         <label>Kenar payı · {margin}<input type="range" min={1} max={6} value={margin} onChange={e=>setMargin(+e.target.value)}/></label>

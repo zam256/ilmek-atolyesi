@@ -3,10 +3,11 @@ import { ArrowRight, ImagePlus, Plus, WandSparkles } from 'lucide-react';
 import { renderRealisticBracelet } from '../../core/canvasRenderer';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { BraceletProject } from '../../types/bracelet';
+import { getSwatchLetter } from '../../data/palettes';
 import { StudioTools } from '../studio/StudioTools';
 
 function motif(title: string, colors: string[], names: string[], pixel: (row: number, col: number) => number): BraceletProject {
-  const palette = colors.map((hex, i) => ({ id: 'thread-' + i, name: names[i], hex }));
+  const palette = colors.map((hex, i) => ({ id: 'thread-' + i, name: names[i], label: getSwatchLetter(i), hex }));
   return {
     id: title, title, patternType: 'alpha', palette, createdAt: 0, updatedAt: 0,
     alpha: {

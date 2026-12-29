@@ -217,6 +217,7 @@ function EditorHint() {
 export function App(): React.ReactElement {
   const isInitialized = useProjectStore((s) => s.isInitialized);
   const initialize = useProjectStore((s) => s.initialize);
+  const projectId = useProjectStore(s => s.project.id);
   const activeTab = useProjectStore((s) => s.activeTab);
   const setActiveTab = useProjectStore((s) => s.setActiveTab);
   const theme = useProjectStore((s) => s.theme);
@@ -294,6 +295,7 @@ export function App(): React.ReactElement {
 
       const isMod = e.ctrlKey || e.metaKey;
       if (isMod) {
+        if (isOverlayOpen || currentWorkspace === 'home' || currentWorkspace === 'photo' || currentWorkspace === 'generator') return;
         const key = e.key.toLowerCase();
         if (key === 'z' && !e.shiftKey) {
           e.preventDefault();
@@ -319,7 +321,7 @@ export function App(): React.ReactElement {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [setActiveTab, isOverlayOpen, closeOverlay]);
+  }, [setActiveTab, isOverlayOpen, closeOverlay, currentWorkspace]);
 
   if (!isInitialized) {
     return (
@@ -382,9 +384,9 @@ export function App(): React.ReactElement {
       <main className="relative min-h-0 flex-1 overflow-hidden">
         {/* Live primary workspace stays mounted while Kütüphane / Dışa Aktar overlays open */}
         {currentWorkspace === 'home' ? <StartPage /> : currentWorkspace === 'studio' ? (
-          <StudioTab />
+          <StudioTab key={projectId} />
         ) : currentWorkspace === 'preview' ? (
-          <PatternPreviewTab />
+          <PatternPreviewTab key={projectId} />
         ) : currentWorkspace === 'sizing' ? (
           <WristCalculatorTab />
         ) : null}

@@ -1463,7 +1463,7 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
         if (e.key === 'Escape') {
           setStringPopover(null);
         }
-        if (e.code === 'Space' && !isInput && !pointerRef.current.spaceDown) {
+        if (e.code === 'Space' && !isInput && !target?.closest('button') && useProjectStore.getState().activeTab === 'studio' && !pointerRef.current.spaceDown) {
           e.preventDefault();
           pointerRef.current.spaceDown = true;
           if (canvasRef.current) canvasRef.current.style.cursor = 'grab';

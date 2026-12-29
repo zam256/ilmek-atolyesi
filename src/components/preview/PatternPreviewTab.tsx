@@ -1142,11 +1142,12 @@ export const PatternPreviewTab: React.FC = () => {
               <Minus className="h-3 w-3" />
             </button>
             {REPEAT_OPTIONS.map((count) => {
-              const active = repeatCount === count;
+              const active = !fullLengthView && repeatCount === count;
               return (
                 <button
                   key={count}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setRepeatCount(count)}
                   className={`focus-ring font-mono-num rounded-md px-1.5 py-0.5 text-xs font-semibold transition-colors cursor-pointer ${
                     active
@@ -1158,7 +1159,7 @@ export const PatternPreviewTab: React.FC = () => {
                 </button>
               );
             })}
-            {!(REPEAT_OPTIONS as readonly number[]).includes(repeatCount) && (
+            {!fullLengthView && !(REPEAT_OPTIONS as readonly number[]).includes(repeatCount) && (
               <span className="font-mono-num rounded-md bg-[var(--petrol)] px-1.5 py-0.5 text-xs font-semibold text-[var(--petrol-text-on)]">
                 {repeatCount}x
               </span>

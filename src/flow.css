@@ -125,12 +125,12 @@
 .thread-options i {width:26px;height:26px;border-radius:50%;border:1px solid var(--border-strong);flex:none}
 .thread-row > button:first-child:hover {background:var(--elevated)}
 .thread-row > button:first-child[aria-pressed=true] {color:var(--amber-text);border-color:var(--amber);background:var(--amber-surface)}
-.thread-edit-btn {
-  flex:none;display:grid;place-items:center;width:42px;min-height:42px;border-radius:10px;
+.thread-options .thread-edit-btn {
+  flex:none;display:flex;align-items:center;justify-content:center;padding:0;width:42px;min-height:42px;border-radius:10px;
   border:1px solid var(--border-strong);background:var(--elevated);color:var(--muted);
   transition:background-color .14s,color .14s,border-color .14s;
 }
-.thread-edit-btn:hover,.thread-edit-btn[aria-expanded=true] {
+.thread-options .thread-edit-btn:hover,.thread-options .thread-edit-btn[aria-expanded=true] {
   background:var(--amber-surface);border-color:var(--amber);color:var(--amber-text);
 }
 .color-swatch-btn {

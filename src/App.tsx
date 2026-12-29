@@ -57,9 +57,9 @@ function WorkspaceOverlayDrawer({
 
   const isLibrary = kind === 'library';
   const Icon = isLibrary ? FolderKanban : Download;
-  const title = isLibrary ? 'Şablon Kütüphanesi' : 'Dışa Aktarma Stüdyosu';
+  const title = isLibrary ? 'Projelerim' : 'Dışa Aktarma Stüdyosu';
   const subtitle = isLibrary
-    ? 'Kayıtlı projelerinizi açın, çoğaltın veya yeni şablon başlatın'
+    ? 'Kayıtlı projelerinizi açın, canlı örmeye devam edin veya yeni şablon başlatın'
     : 'PNG, SVG ve PDF · Tek desen veya desen kitapçığı';
   const returnLabel = {
     home: 'Desen seçimine dön',
@@ -408,7 +408,7 @@ export function App(): React.ReactElement {
       {!isOverlayOpen && (currentWorkspace === 'home' || currentWorkspace === 'studio') &&
         <footer className="flow-tip"><Lightbulb size={19}/>
           {currentWorkspace === 'home'
-            ? 'Hazır desenler yeni proje olarak açılır. Kayıtlı bilekliklerini Kütüphane’de bulabilirsin.'
+            ? 'Hazır desenler yeni proje olarak açılır. Kayıtlı projelerin ve canlı örme ilerlemen otomatik saklanır.'
             : <EditorHint />}
         </footer>}
     </div>

@@ -1,10 +1,12 @@
 import Dexie, { type Table } from 'dexie';
 import type {
   BraceletProject,
+  BraceletWeavingState,
   ColorSwatch,
   CustomSymmetryTemplate,
   NormalKnotType,
 } from '../types/bracelet';
+import { cloneWeavingState, sanitizeWeavingState } from '../core/weavingProgress';
 import { cloneProject, createStarterPresets } from '../data/presets';
 
 export class BileklikStudioDatabase extends Dexie {
@@ -63,6 +65,17 @@ export async function saveProject(project: BraceletProject): Promise<BraceletPro
   return normalized;
 }
 
+export async function updateProjectWeaving(
+  id: string,
+  weaving: BraceletWeavingState,
+  updatedAt: number,
+): Promise<number> {
+  return db.projects.update(id, {
+    weaving: cloneWeavingState(weaving),
+    updatedAt,
+  });
+}
+
 export async function deleteProject(id: string): Promise<void> {
   await db.projects.delete(id);
 }
@@ -75,6 +88,7 @@ export async function duplicateProject(id: string): Promise<BraceletProject | un
     ...cloneProject(original),
     id: createId('proj'),
     title: `${original.title} (Kopya)`,
+    weaving: undefined,
     createdAt: now,
     updatedAt: now,
   };
@@ -176,6 +190,8 @@ export function parseProjectJson(jsonText: string): BraceletProject {
     sizing = { wristCm, tieAllowanceCm, tension };
   }
 
+  const weaving = sanitizeWeavingState(candidate.weaving);
+
   const project: BraceletProject = {
     id: createId('proj'),
     title,
@@ -187,6 +203,7 @@ export function parseProjectJson(jsonText: string): BraceletProject {
       typeof candidate.thumbnailDataUrl === 'string' ? candidate.thumbnailDataUrl : undefined,
     ...(repeatCount !== undefined ? { repeatCount } : {}),
     ...(sizing ? { sizing } : {}),
+    ...(weaving ? { weaving } : {}),
   };
 
   if (isRecord(candidate.alpha)) {

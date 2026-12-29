@@ -13,6 +13,12 @@ import {
 } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { PatternType } from '../../types/bracelet';
+import { ThemedSelect, type ThemedSelectOption } from '../ui/ThemedSelect';
+
+const PATTERN_TYPE_OPTIONS: ReadonlyArray<ThemedSelectOption<PatternType>> = [
+  { value: 'alpha', label: 'Alpha', description: 'Piksel & yazı deseni', accent: 'amber' },
+  { value: 'normal', label: 'Normal', description: 'Klasik düğüm örgüsü', accent: 'petrol' },
+];
 
 export type PrimaryWorkspaceId = 'home' | 'studio' | 'preview' | 'sizing' | 'photo' | 'generator';
 
@@ -41,8 +47,8 @@ export function TopBar({activeWorkspace = 'home'}: TopBarProps) {
       </button>)}
     </nav>
     <div className="flex items-center gap-2">
-      <button className="flow-btn" title="Kütüphane (4)" onClick={() => go(tab === 'library' ? activeWorkspace : 'library')}>
-        <FolderKanban size={16}/>Kütüphane</button>
+      <button className="flow-btn" aria-expanded={tab === 'library'} title="Projeler (4)" onClick={() => go(tab === 'library' ? activeWorkspace : 'library')}>
+        <FolderKanban size={16}/>Projeler</button>
       <button className="flow-btn export-btn" aria-expanded={tab === 'export'} title="Dışa aktar (5)" onClick={() => go(tab === 'export' ? activeWorkspace : 'export')}>
         <Download size={16}/>Dışa aktar</button>
       <KnotGuide/>
@@ -75,9 +81,12 @@ export function ProjectBar() {
         if(e.key === 'Enter') e.currentTarget.blur();
         if(e.key === 'Escape') setDraft(title);
       }}/>
-    <select aria-label="Desen türü" value={mode} onChange={e => setMode(e.target.value as PatternType)}>
-      <option value="alpha">Alpha</option><option value="normal">Normal</option>
-    </select>
+    <ThemedSelect<PatternType>
+      ariaLabel="Desen türü"
+      value={mode}
+      options={PATTERN_TYPE_OPTIONS}
+      onChange={setMode}
+    />
     <button title="Geri al (Ctrl+Z)" disabled={!canUndo} onClick={() => useProjectStore.temporal.getState().undo()}><Undo2/></button>
     <button title="Yinele (Ctrl+Y)" disabled={!canRedo} onClick={() => useProjectStore.temporal.getState().redo()}><Redo2/></button>
     <button title="Şimdi kaydet" onClick={() => void save()}><Save/>{status === 'error' ? 'Kayıt hatası' : status === 'saving' ? 'Kaydediliyor' : dirty ? 'Kaydet' : 'Kaydedildi'}</button>

@@ -5,6 +5,7 @@ import {
   FileUp,
   FolderOpen,
   Grid,
+  ListChecks,
   Plus,
   Search,
   Sparkles,
@@ -12,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { BraceletProject, PatternType } from '../../types/bracelet';
+import { getProjectWeavingSummary } from '../../core/weavingProgress';
 import { useProjectStore } from '../../store/useProjectStore';
 import { generateThumbnailDataUrl } from '../../core/canvasRenderer';
 
@@ -51,12 +53,11 @@ function getDimensionsLabel(project: BraceletProject): string {
 export const LibraryTab: React.FC = () => {
   const projectsList = useProjectStore((s) => s.projectsList);
   const activeProjectId = useProjectStore((s) => s.project.id);
-  const loadProject = useProjectStore((s) => s.loadProject);
+  const openProject = useProjectStore((s) => s.openProject);
   const createNewProject = useProjectStore((s) => s.createNewProject);
   const duplicateProjectById = useProjectStore((s) => s.duplicateProjectById);
   const deleteProjectById = useProjectStore((s) => s.deleteProjectById);
   const importProjectFromJson = useProjectStore((s) => s.importProjectFromJson);
-  const setActiveTab = useProjectStore((s) => s.setActiveTab);
 
   const [query, setQuery] = useState('');
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
@@ -135,10 +136,10 @@ export const LibraryTab: React.FC = () => {
   }, [projectsList]);
 
   const handleOpen = useCallback(
-    async (id: string) => {
-      if (await loadProject(id)) setActiveTab('studio');
+    async (id: string, tab: 'studio' | 'preview' = 'studio') => {
+      await openProject(id, tab);
     },
-    [loadProject, setActiveTab],
+    [openProject],
   );
 
   const handleCreate = useCallback(
@@ -317,7 +318,7 @@ export const LibraryTab: React.FC = () => {
       <div className="mb-4 flex items-center justify-between px-1">
         <div>
           <h2 className="font-display text-base font-semibold text-[var(--text-bright)]">
-            Kayıtlı Şablon Kütüphanesi
+            Kayıtlı Projelerim
           </h2>
           <p className="text-xs text-[var(--muted)]">
             Projeleriniz tarayıcınızda yerel IndexedDB üzerinde güvenle saklanır.
@@ -368,6 +369,8 @@ export const LibraryTab: React.FC = () => {
             const thumbKey = `${proj.id}:${proj.updatedAt}`;
             const thumbSrc = proj.thumbnailDataUrl || lazyThumbs[thumbKey];
             const isConfirmingDelete = confirmDeleteId === proj.id;
+            const summary = getProjectWeavingSummary(proj);
+            const isInProgress = Boolean(summary && summary.isStarted && !summary.isCompleted);
             const maxDots = 7;
             const visibleSwatches = proj.palette.slice(0, maxDots);
             const overflowCount = Math.max(0, proj.palette.length - maxDots);
@@ -453,6 +456,28 @@ export const LibraryTab: React.FC = () => {
                     </span>
                   </div>
 
+                  {/* Weaving Progress */}
+                  {summary && summary.isStarted && (
+                    <div className="mt-3 space-y-1">
+                      <div className="h-1.5 overflow-hidden rounded-full bg-[var(--elevated)]">
+                        <div
+                          className="h-full rounded-full bg-[var(--amber)]"
+                          style={{ width: `${summary.percent}%` }}
+                        />
+                      </div>
+                      <p
+                        className="font-mono-num text-[10px]"
+                        style={{
+                          color: summary.isCompleted ? 'var(--petrol-ink)' : 'var(--amber-text)',
+                        }}
+                      >
+                        {summary.isCompleted
+                          ? 'Örme tamamlandı ✓'
+                          : `Örülüyor · %${summary.percent} (${summary.done}/${summary.total})${summary.fullLength ? ' · Tam Boy' : ''}`}
+                      </p>
+                    </div>
+                  )}
+
                   {/* Actions */}
                   <div className="mt-4 flex items-center gap-1.5 border-t border-[var(--border)] pt-3">
                     {isConfirmingDelete ? (
@@ -481,11 +506,25 @@ export const LibraryTab: React.FC = () => {
                       <>
                         <button
                           type="button"
-                          onClick={() => void handleOpen(proj.id)}
-                          className="focus-ring flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--amber-surface)] hover:bg-[var(--amber-surface-strong)] border border-[var(--border-amber)] px-2.5 py-1.5 text-xs font-semibold text-[var(--amber-text)] transition-colors cursor-pointer"
+                          onClick={() => void handleOpen(proj.id, 'preview')}
+                          className={`focus-ring flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                            isInProgress
+                              ? 'bg-[var(--amber)] border-[var(--amber)] text-[var(--amber-ink)] hover:brightness-105'
+                              : 'bg-[var(--petrol-surface)] hover:bg-[var(--petrol)] hover:text-[var(--petrol-text-on)] border-[var(--petrol-border)] text-[var(--petrol-ink)]'
+                          }`}
+                        >
+                          <ListChecks className="h-3.5 w-3.5" />
+                          <span>{isInProgress ? 'Devam Et' : 'Canlı Ör'}</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void handleOpen(proj.id, 'studio')}
+                          className="focus-ring flex items-center justify-center gap-1 rounded-xl bg-[var(--amber-surface)] hover:bg-[var(--amber-surface-strong)] border border-[var(--border-amber)] px-2.5 py-1.5 text-xs font-semibold text-[var(--amber-text)] transition-colors cursor-pointer"
+                          title="Stüdyoda düzenle"
                         >
                           <FolderOpen className="h-3.5 w-3.5" />
-                          <span>Aç</span>
+                          <span>Düzenle</span>
                         </button>
 
                         <button

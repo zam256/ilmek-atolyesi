@@ -1263,6 +1263,7 @@ export const PatternPreviewTab: React.FC = () => {
             normal={displayNormalComputation}
             alpha={displayAlphaComputation}
             fullLength={fullLengthView}
+            repeatCount={effectiveRepeatCount}
           />
         )}
         {/* Technical Pattern Panel */}

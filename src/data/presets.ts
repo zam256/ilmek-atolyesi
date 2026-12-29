@@ -1,4 +1,5 @@
 import type { BraceletProject, ColorSwatch, NormalKnotType } from '../types/bracelet';
+import { cloneWeavingState } from '../core/weavingProgress';
 
 const BASE_TIMESTAMP = 1766860800000;
 
@@ -221,6 +222,7 @@ export function cloneProject(project: BraceletProject): BraceletProject {
     ...project,
     palette: project.palette.map((s) => ({ ...s })),
     sizing: project.sizing ? { ...project.sizing } : undefined,
+    weaving: cloneWeavingState(project.weaving),
     alpha: project.alpha
       ? {
           ...project.alpha,

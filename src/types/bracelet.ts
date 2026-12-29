@@ -118,6 +118,21 @@ export interface BraceletSizingConfig {
   tension: KnotTensionPreset;
 }
 
+export interface WeavingProgressEntry {
+  done: number;
+  total: number;
+  fullLength: boolean;
+  repeatCount: number;
+  rowsLength: number;
+  updatedAt: number;
+}
+
+export interface BraceletWeavingState {
+  lastModeKey?: string;
+  lastFullLength?: boolean;
+  sessions: Record<string, WeavingProgressEntry>;
+}
+
 export interface BraceletProject {
   id: string;
   title: string;
@@ -128,6 +143,7 @@ export interface BraceletProject {
   thumbnailDataUrl?: string;
   repeatCount?: number;
   sizing?: BraceletSizingConfig;
+  weaving?: BraceletWeavingState;
   alpha?: AlphaPatternData;
   normal?: NormalPatternData;
 }

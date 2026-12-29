@@ -1,55 +1,81 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Box, Check, CheckCircle2, ChevronLeft, RotateCcw } from 'lucide-react';
 import type {
   AlphaComputation, AlphaKnotCell, BraceletProject, NormalComputation, NormalKnotResult,
 } from '../../types/bracelet';
 import { GuideDialog } from '../layout/KnotGuide';
 import { getContrastArrowColor } from '../../core/yarnShader';
+import {
+  buildWeavingSessionKey,
+  readLegacyWeaveDone,
+  writeLegacyWeaveDone,
+} from '../../core/weavingProgress';
+import { useProjectStore } from '../../store/useProjectStore';
 
 interface Props {
   project: BraceletProject;
   normal: NormalComputation | null;
   alpha: AlphaComputation | null;
   fullLength: boolean;
+  repeatCount: number;
 }
 
 const knotNames = { FK: 'İleri', BK: 'Geri', FBK: 'İleri-geri', BFK: 'Geri-ileri' };
 const arrows = { FK: '↘', BK: '↙', FBK: '↘↙', BFK: '↙↘' };
 const secondary = 'focus-ring cursor-pointer rounded-xl border border-[var(--border-strong)] px-3 py-2 text-xs font-semibold hover:bg-[var(--elevated-hover)] disabled:opacity-40 disabled:cursor-default';
 
-function readProgress(key: string, total: number) {
-  try {
-    const value = Number(localStorage.getItem(key));
-    return Number.isInteger(value) && value >= 0 && value <= total ? value : 0;
-  } catch {
-    return 0;
-  }
-}
-
-export function WeavingPanel({ project, normal, alpha, fullLength }: Props) {
+export function WeavingPanel({ project, normal, alpha, fullLength, repeatCount }: Props) {
   const rows = normal?.knots ?? alpha?.cells ?? [];
   const width = normal?.stringCount ?? alpha?.cols ?? 0;
   const baseRows = project[project.patternType]?.rows;
-  const storageKey = ['ilmek.weave', project.id, project.patternType, fullLength ? 'full' : 'repeat',
-    width, baseRows, rows.length].join(':');
+  const sessionKey = buildWeavingSessionKey(project.patternType, fullLength, width, baseRows, rows.length);
+  const componentKey = `${project.id}:${sessionKey}`;
   return (
-    <WeavingSession key={storageKey} storageKey={storageKey} rows={rows} project={project} />
+    <WeavingSession
+      key={componentKey}
+      sessionKey={sessionKey}
+      rows={rows}
+      project={project}
+      fullLength={fullLength}
+      repeatCount={repeatCount}
+    />
   );
 }
 
 interface SessionProps {
-  storageKey: string;
+  sessionKey: string;
   rows: NormalKnotResult[][] | AlphaKnotCell[][];
   project: BraceletProject;
+  fullLength: boolean;
+  repeatCount: number;
 }
 
-function WeavingSession({ storageKey, rows, project }: SessionProps) {
+function readInitialDone(
+  project: BraceletProject,
+  sessionKey: string,
+  total: number,
+): { value: number; fromLegacy: boolean } {
+  const stored = project.weaving?.sessions[sessionKey];
+  if (stored && Number.isInteger(stored.done) && stored.done >= 0 && stored.done <= total) {
+    return { value: stored.done, fromLegacy: false };
+  }
+  const legacy = readLegacyWeaveDone(project.id, sessionKey, total);
+  return { value: legacy, fromLegacy: legacy > 0 };
+}
+
+function WeavingSession({ sessionKey, rows, project, fullLength, repeatCount }: SessionProps) {
+  const recordWeavingProgress = useProjectStore((s) => s.recordWeavingProgress);
   const offsets = [0];
   for (const row of rows) offsets.push(offsets[offsets.length - 1] + row.length);
   const total = offsets[rows.length];
-  const [done, setDone] = useState(() => readProgress(storageKey, total));
+  const initialRef = useRef<{ value: number; fromLegacy: boolean } | null>(null);
+  if (initialRef.current === null) {
+    initialRef.current = readInitialDone(project, sessionKey, total);
+  }
+  const [done, setDone] = useState(initialRef.current.value);
   const [guideKnot, setGuideKnot] = useState<NormalKnotResult | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [savedOnce, setSavedOnce] = useState(initialRef.current.value > 0);
   const viewport = useRef<HTMLDivElement>(null);
   const marker = useRef<HTMLSpanElement>(null);
   const finished = done === total;
@@ -59,6 +85,19 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
   const backwards = (r: number) => project.patternType === 'alpha' && r % 2 === 1;
   const column = backwards(rowIndex) ? row.length - position - 1 : position;
   const current = row[column];
+
+  useEffect(() => {
+    if (total <= 0) return;
+    if (!initialRef.current?.fromLegacy) return;
+    initialRef.current.fromLegacy = false;
+    void recordWeavingProgress(sessionKey, {
+      done: initialRef.current.value,
+      total,
+      fullLength,
+      repeatCount,
+      rowsLength: rows.length,
+    });
+  }, [sessionKey, total, fullLength, repeatCount, rows.length, recordWeavingProgress]);
 
   useLayoutEffect(() => {
     const panel = viewport.current;
@@ -80,12 +119,17 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
 
   function move(next: number) {
     setDone(next);
-    try {
-      localStorage.setItem(storageKey, String(next));
-      setSaveFailed(false);
-    } catch {
-      setSaveFailed(true);
-    }
+    const localOk = writeLegacyWeaveDone(project.id, sessionKey, next);
+    setSavedOnce(true);
+    void recordWeavingProgress(sessionKey, {
+      done: next,
+      total,
+      fullLength,
+      repeatCount,
+      rowsLength: rows.length,
+    }).then((dbOk) => {
+      setSaveFailed(!dbOk && !localOk);
+    });
   }
 
   function thread(id: string, hex: string, label: string) {
@@ -202,7 +246,11 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
             </>
           )}
         </div>
-        {saveFailed && <p role="alert" className="text-xs text-[var(--danger)]">İlerleme bu cihazda kaydedilemedi.</p>}
+        {saveFailed ? (
+          <p role="alert" className="text-xs text-[var(--danger)]">İlerleme bu cihazda kaydedilemedi.</p>
+        ) : savedOnce && done > 0 ? (
+          <p className="text-[11px] text-[var(--petrol-ink)]">İlerleme otomatik kaydedildi</p>
+        ) : null}
         <div className="mt-auto grid grid-cols-2 gap-2">
           {!finished && (
             <button type="button" onClick={() => move(done + 1)} className="focus-ring col-span-2 flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--amber)] py-3 text-sm font-bold text-[var(--amber-ink)] hover:brightness-110">

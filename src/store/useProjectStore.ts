@@ -9,6 +9,7 @@ import type {
   ApplyCustomTemplateOptions,
   BraceletProject,
   BraceletSizingConfig,
+  BraceletWeavingState,
   ColorSwatch,
   CustomSymmetryTemplate,
   NormalKnotType,
@@ -20,7 +21,12 @@ import type {
   SaveStatus,
   StudioTabId,
   ThemeMode,
+  WeavingProgressEntry,
 } from '../types/bracelet';
+import {
+  clearLegacyWeaveKeysForProject,
+  cloneWeavingState,
+} from '../core/weavingProgress';
 import { clonePaletteSwatches, getPaletteById, getSwatchLetter } from '../data/palettes';
 import { cloneProject, createStarterPresets } from '../data/presets';
 import { generateAlphaSymmetryGrid } from '../core/alphaEngine';
@@ -52,13 +58,37 @@ import {
   saveCustomTemplate as dbSaveCustomTemplate,
   saveProject as dbSaveProject,
   seedIfEmpty,
+  updateProjectWeaving as dbUpdateProjectWeaving,
 } from './db';
 
 const THEME_STORAGE_KEY = 'ilmek-atolyesi:theme';
 const SEAMLESS_PREVIEW_STORAGE_KEY = 'ilmek-seamless-preview';
 const HIDDEN_BUILTINS_STORAGE_KEY = 'ilmek-hidden-builtin-presets';
+const LAST_PROJECT_STORAGE_KEY = 'ilmek-atolyesi:last-project-id';
 const AUTOSAVE_DELAY_MS = 650;
 const EMPTY_MISMATCHES: NormalPixelMismatch[] = [];
+
+function readLastProjectId(): string | null {
+  try {
+    if (typeof window !== 'undefined') {
+      const value = window.localStorage.getItem(LAST_PROJECT_STORAGE_KEY);
+      return value && value.trim() ? value.trim() : null;
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+  return null;
+}
+
+function persistLastProjectId(id: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(LAST_PROJECT_STORAGE_KEY, id);
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
 
 function readHiddenBuiltins(): string[] {
   try {
@@ -345,6 +375,11 @@ export interface ProjectStoreState {
   initialize: () => Promise<void>;
   refreshProjectsList: () => Promise<void>;
   loadProject: (id: string) => Promise<boolean>;
+  openProject: (id: string, targetTab?: StudioTabId) => Promise<boolean>;
+  recordWeavingProgress: (
+    sessionKey: string,
+    entry: Omit<WeavingProgressEntry, 'updatedAt'>,
+  ) => Promise<boolean>;
   createNewProject: (
     patternType: PatternType,
     title?: string,
@@ -529,12 +564,18 @@ export const useProjectStore = create<ProjectStoreState>()(
               seedIfEmpty(),
               listCustomTemplates().catch(() => [] as CustomSymmetryTemplate[]),
             ]);
-            const active = projects[0] ?? makeInitialProject();
+            const lastId = readLastProjectId();
+            const active =
+              (lastId ? projects.find((p) => p.id === lastId) : undefined) ??
+              projects[0] ??
+              makeInitialProject();
+            persistLastProjectId(active.id);
             set({
               projectsList: projects,
               customTemplates,
               project: cloneProject(active),
               ...editorDefaults,
+              previewFullLength: Boolean(active.weaving?.lastFullLength),
               activeColorId: pickInitialColorId(active),
               isInitialized: true,
               isDirty: false,
@@ -572,10 +613,12 @@ export const useProjectStore = create<ProjectStoreState>()(
               return false;
             }
             const cloned = cloneProject(found);
+            persistLastProjectId(cloned.id);
             set({
               project: cloned,
               projectsList: projects,
               ...editorDefaults,
+              previewFullLength: Boolean(cloned.weaving?.lastFullLength),
               activeColorId: pickInitialColorId(cloned),
               normalTargetDraft: null,
               normalMismatches: EMPTY_MISMATCHES,
@@ -588,6 +631,72 @@ export const useProjectStore = create<ProjectStoreState>()(
           } catch (err) {
             const message = err instanceof Error ? err.message : 'Proje yüklenemedi.';
             set({ errorMessage: message });
+            return false;
+          }
+        },
+
+        openProject: async (id, targetTab) => {
+          const currentId = get().project.id;
+          const ok = currentId === id ? true : await get().loadProject(id);
+          if (!ok) return false;
+          if (currentId === id) {
+            persistLastProjectId(id);
+          }
+          if (targetTab) {
+            set({ activeTab: targetTab });
+          }
+          return true;
+        },
+
+        recordWeavingProgress: async (sessionKey, entry) => {
+          const now = Date.now();
+          const current = get().project;
+          const baseWeaving = cloneWeavingState(current.weaving) ?? { sessions: {} };
+          const nextWeaving: BraceletWeavingState = {
+            sessions: {
+              ...baseWeaving.sessions,
+              [sessionKey]: {
+                ...entry,
+                updatedAt: now,
+              },
+            },
+            lastModeKey: sessionKey,
+            lastFullLength: entry.fullLength,
+          };
+
+          const wasDirty = get().isDirty;
+          const updatedProject: BraceletProject = {
+            ...current,
+            weaving: nextWeaving,
+            updatedAt: now,
+          };
+          const nextList = get()
+            .projectsList.map((p) =>
+              p.id === current.id ? { ...p, weaving: cloneWeavingState(nextWeaving), updatedAt: now } : p,
+            )
+            .sort((a, b) => b.updatedAt - a.updatedAt);
+
+          persistLastProjectId(current.id);
+
+          const temporal = useProjectStore.temporal.getState();
+          temporal.pause();
+          try {
+            set({
+              project: updatedProject,
+              projectsList: nextList,
+            });
+          } finally {
+            temporal.resume();
+          }
+
+          try {
+            if (wasDirty) {
+              await get().saveNow();
+              return get().saveStatus !== 'error';
+            }
+            await dbUpdateProjectWeaving(current.id, nextWeaving, now);
+            return true;
+          } catch {
             return false;
           }
         },
@@ -615,6 +724,7 @@ export const useProjectStore = create<ProjectStoreState>()(
           newProj.thumbnailDataUrl = buildThumbnailSafe(newProj);
           const saved = await dbSaveProject(newProj);
           const list = await listProjects();
+          persistLastProjectId(saved.id);
           set({
             project: cloneProject(saved),
             projectsList: list,
@@ -642,16 +752,19 @@ export const useProjectStore = create<ProjectStoreState>()(
 
         deleteProjectById: async (id) => {
           if (id === get().project.id) await flushChanges();
+          clearLegacyWeaveKeysForProject(id);
           await dbDeleteProject(id);
           const list = await listProjects();
           const currentId = get().project.id;
           if (currentId === id) {
             if (list.length > 0) {
               const next = cloneProject(list[0]);
+              persistLastProjectId(next.id);
               set({
                 project: next,
                 projectsList: list,
                 ...editorDefaults,
+                previewFullLength: Boolean(next.weaving?.lastFullLength),
                 activeColorId: pickInitialColorId(next),
                 normalTargetDraft: null,
                 normalMismatches: [],
@@ -662,10 +775,12 @@ export const useProjectStore = create<ProjectStoreState>()(
             } else {
               const seeded = await seedIfEmpty();
               const next = cloneProject(seeded[0]);
+              persistLastProjectId(next.id);
               set({
                 project: next,
                 projectsList: seeded,
                 ...editorDefaults,
+                previewFullLength: Boolean(next.weaving?.lastFullLength),
                 activeColorId: pickInitialColorId(next),
                 normalTargetDraft: null,
                 normalMismatches: [],
@@ -685,10 +800,12 @@ export const useProjectStore = create<ProjectStoreState>()(
           imported.thumbnailDataUrl = buildThumbnailSafe(imported);
           const saved = await dbSaveProject(imported);
           const list = await listProjects();
+          persistLastProjectId(saved.id);
           set({
             project: cloneProject(saved),
             projectsList: list,
             ...editorDefaults,
+            previewFullLength: Boolean(saved.weaving?.lastFullLength),
             activeColorId: pickInitialColorId(saved),
             normalTargetDraft: null,
             normalMismatches: [],
@@ -779,6 +896,7 @@ export const useProjectStore = create<ProjectStoreState>()(
           fullCopy.thumbnailDataUrl = buildThumbnailSafe(fullCopy);
           const saved = await dbSaveProject(fullCopy);
           const list = await listProjects();
+          persistLastProjectId(saved.id);
           set({
             project: cloneProject(saved),
             projectsList: list,

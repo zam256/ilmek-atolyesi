@@ -88,11 +88,61 @@
 .flow-editor {height:100%;display:flex;gap:12px;padding:14px}
 .thread-list {display:flex;flex-direction:column;width:clamp(200px,17vw,260px);padding:14px;gap:12px}
 .thread-list h2 {margin:4px 6px}
-.thread-options {flex:1;overflow:auto;min-height:0}
-.thread-options button {width:100%;padding:10px 8px;font-size:14px;font-weight:600;border:1px solid transparent;border-radius:10px}
-.thread-options i {width:29px;height:29px;border-radius:50%;border:1px solid #ffffff38;flex:none}
-.thread-options button:hover {background:var(--elevated)}
-.thread-options button[aria-pressed=true] {color:var(--amber-text);border-color:var(--amber);background:var(--amber-surface)}
+.thread-list-head {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px}
+.thread-list-head h2 {margin:0}
+.thread-add-btn {
+  display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:8px;
+  font-size:11.5px;font-weight:600;border:1px solid var(--border-amber);
+  background:var(--amber-surface);color:var(--amber-text);transition:filter .15s;
+}
+.thread-add-btn:hover {filter:brightness(1.08)}
+.thread-options {flex:1;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:2px}
+.thread-row {display:flex;align-items:center;gap:3px;border-radius:10px;padding-right:2px}
+.thread-row > button:first-child {display:flex;align-items:center;gap:9px;flex:1;min-width:0;padding:8px 8px;font-size:13.5px;font-weight:600;border:1px solid transparent;border-radius:10px}
+.thread-options i {width:26px;height:26px;border-radius:50%;border:1px solid #ffffff38;flex:none}
+.thread-row > button:first-child:hover {background:var(--elevated)}
+.thread-row > button:first-child[aria-pressed=true] {color:var(--amber-text);border-color:var(--amber);background:var(--amber-surface)}
+.thread-edit-btn {
+  flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;
+  border:1px solid transparent;color:var(--muted);transition:background-color .14s,color .14s,border-color .14s;
+}
+.thread-edit-btn:hover {background:var(--elevated);border-color:var(--border-strong);color:var(--amber-text)}
+.color-picker-popover {
+  position:fixed;z-index:70;width:264px;padding:12px;border-radius:14px;
+  border:1px solid var(--border-strong);background:var(--panel);box-shadow:var(--shadow-lg);
+}
+.cp-sv-area {
+  position:relative;height:142px;border-radius:10px;overflow:hidden;cursor:crosshair;
+  border:1px solid var(--border-strong);user-select:none;touch-action:none;
+  background-image:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent);
+}
+.cp-sv-thumb {
+  position:absolute;width:14px;height:14px;border-radius:999px;border:2px solid #fdfbf4;
+  box-shadow:0 0 0 1px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4);
+  transform:translate(-50%,-50%);pointer-events:none;
+}
+.cp-hue-bar {
+  position:relative;height:14px;margin-top:10px;border-radius:999px;cursor:ew-resize;
+  border:1px solid var(--border-strong);user-select:none;touch-action:none;
+  background:linear-gradient(to right,#ff0000 0%,#ffff00 17%,#00ff00 33%,#00ffff 50%,#0000ff 67%,#ff00ff 83%,#ff0000 100%);
+}
+.cp-hue-thumb {
+  position:absolute;top:50%;width:16px;height:16px;border-radius:999px;border:2px solid #fdfbf4;
+  box-shadow:0 0 0 1px rgba(0,0,0,.55),0 2px 5px rgba(0,0,0,.35);
+  transform:translate(-50%,-50%);pointer-events:none;
+}
+.cp-swatches {display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:10px}
+.cp-swatch-dot {
+  height:22px;border-radius:6px;border:1px solid var(--border-strong);cursor:pointer;
+  transition:transform .12s,box-shadow .12s;
+}
+.cp-swatch-dot:hover {transform:scale(1.08)}
+.cp-swatch-dot.is-active {box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--amber)}
+.cp-input {
+  height:34px;padding:0 8px;border-radius:8px;border:1px solid var(--border-strong);
+  background:var(--bg-subtle);color:var(--text-bright);font-size:12px;
+}
+.cp-input:focus {outline:2px solid var(--amber);outline-offset:1px}
 .thread-list .flow-btn {padding:11px}
 .project-bar {padding:11px;border-bottom:1px solid var(--border);gap:6px;flex-wrap:wrap}
 .project-bar input {font:700 18px var(--font-display);min-width:105px;flex:1;border-radius:6px;padding:4px}

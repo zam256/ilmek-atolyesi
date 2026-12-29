@@ -8,7 +8,7 @@ import { getContrastArrowColor } from '../../core/yarnShader';
 import { downloadExportResult, slugifyFilename } from '../../core/exporter/pngExporter';
 import { getSwatchLetter } from '../../data/palettes';
 import type { BraceletProject, FullLengthBraceletPlan } from '../../types/bracelet';
-import { AlphaPdfDiagram, NormalPdfDiagram } from './PdfPatternDiagram';
+import { AlphaPdfDiagram, NormalPdfDiagram, type PdfTheme } from './PdfPatternDiagram';
 import './patternPdf.css';
 
 export interface PrintOptions {
@@ -16,6 +16,7 @@ export interface PrintOptions {
   repeats: number;
   fullLength: boolean;
   monochrome: boolean;
+  pdfTheme?: PdfTheme;
   includeArrows?: boolean;
   includeGrid?: boolean;
   includeLegend?: boolean;
@@ -71,15 +72,19 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
   const baseRows = options.project[patternType]?.rows ?? 0;
   const repeatBoundaryInterval = targetRows > baseRows ? baseRows : 0;
 
+  const pdfTheme: PdfTheme = options.pdfTheme ?? (options.monochrome ? 'mono' : 'light');
+  const isMono = pdfTheme === 'mono';
+  const isDark = pdfTheme === 'dark';
+  const sheetClass = isDark ? 'pdf-sheet pdf-dark' : 'pdf-sheet';
   const labels = new Map(palette.map((swatch, i) => [swatch.id, swatch.label ?? getSwatchLetter(i)]));
   const colors = new Map(palette.map((swatch) => [swatch.id, swatch]));
-  const accent = options.monochrome ? '#222' : '#15585d';
+  const accent = isDark ? '#F2A900' : isMono ? '#222' : '#15585d';
   const pages: React.ReactNode[] = [];
 
   function chip(id: string, knot?: string) {
     const hex = colors.get(id)?.hex;
     if (!hex) throw new Error('Şablonda palete ait olmayan bir ip rengi var.');
-    const style = options.monochrome ? undefined : { backgroundColor: hex, color: getContrastArrowColor(hex) };
+    const style = isMono ? undefined : { backgroundColor: hex, color: getContrastArrowColor(hex) };
     return <b className="pdf-chip" style={style}>{labels.get(id)}{knot && <small>{knot}</small>}</b>;
   }
 
@@ -128,7 +133,7 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
               repeatBoundaryInterval={repeatBoundaryInterval}
               includeGrid={includeGrid}
               includeArrows={includeArrows}
-              monochrome={options.monochrome}
+              pdfTheme={pdfTheme}
             />
           ) : alphaPattern ? (
             <AlphaPdfDiagram
@@ -139,7 +144,7 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
               repeatBoundaryInterval={repeatBoundaryInterval}
               includeGrid={includeGrid}
               includeArrows={includeArrows}
-              monochrome={options.monochrome}
+              pdfTheme={pdfTheme}
             />
           ) : null}
         </div>
@@ -208,7 +213,7 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
   }
 
   return pages.map((content, index) => (
-    <article className="pdf-sheet" key={index} style={{ '--pdf-accent': accent } as React.CSSProperties}>
+    <article className={sheetClass} key={index} style={{ '--pdf-accent': accent } as React.CSSProperties}>
       <header className="pdf-header">
         <div className="pdf-header-main">
           <div className="pdf-header-top">
@@ -220,7 +225,7 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
         </div>
         {index === 0 && (
           <div className="pdf-header-thumb" aria-hidden="true">
-            <MiniPattern project={options.project} mono={options.monochrome} />
+            <MiniPattern project={options.project} mono={isMono} />
           </div>
         )}
       </header>
@@ -246,12 +251,17 @@ export function patternDocument(
   });
   const pages: React.ReactNode[] = [];
   if (title) {
+    const pdfTheme: PdfTheme = options.pdfTheme ?? (options.monochrome ? 'mono' : 'light');
+    const isDark = pdfTheme === 'dark';
+    const isMono = pdfTheme === 'mono';
+    const tocClass = isDark ? 'pdf-sheet pdf-dark' : 'pdf-sheet';
+    const tocAccent = isDark ? '#F2A900' : isMono ? '#222' : '#15585d';
     const perSheet = 8;
     const count = Math.ceil(sections.length / perSheet);
     let start = count + 1;
     for (let i = 0; i < count; i += 1) {
       pages.push(
-        <article key={'index' + i} className="pdf-sheet" style={{ '--pdf-accent': options.monochrome ? '#222' : '#15585d' } as React.CSSProperties}>
+        <article key={'index' + i} className={tocClass} style={{ '--pdf-accent': tocAccent } as React.CSSProperties}>
           <header className="pdf-header">
             <div className="pdf-header-main">
               <div className="pdf-header-top"><b>İLMEK ATÖLYESİ</b><span>Desen kitapçığı</span></div>
@@ -266,7 +276,7 @@ export function patternDocument(
               start += secPages.length;
               return (
                 <div key={project.id} className="pdf-entry">
-                  <MiniPattern project={project} mono={options.monochrome} />
+                  <MiniPattern project={project} mono={isMono} />
                   <b>{i * perSheet + j + 1}. {project.title}</b>
                   <span>{project.patternType === 'alpha' ? 'Alpha' : 'Normal'}</span>
                   <strong>{pageNum}</strong>

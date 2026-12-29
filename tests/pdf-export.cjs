@@ -65,12 +65,29 @@ app.once('browser-window-created', async (_, win) => {
     const totalWithoutGuide = await run(`Number(document.querySelector('.pdf-preview .pdf-sheet footer b')?.textContent?.split('/')[1]?.trim())`);
     assert.ok(totalWithoutGuide < totalWithGuide, `Expected fewer pages without yarn guide (${totalWithoutGuide} < ${totalWithGuide})`);
 
-    // Toggle legend off & monochrome on
+    // Toggle legend off & test Dark / Mono PDF themes
     await run(`[...document.querySelectorAll('.out-side label')].find(l => l.innerText.includes('Renk anahtarı')).querySelector('input').click()`);
     await until('!document.querySelector(".pdf-preview .pdf-legend")');
-    await run(`[...document.querySelectorAll('.out-side label')].find(l => l.innerText.includes('Siyah beyaz baskı')).querySelector('input').click()`);
-    await wait(80);
-    await run(`[...document.querySelectorAll('.out-side label')].find(l => l.innerText.includes('Siyah beyaz baskı')).querySelector('input').click()`);
+
+    // Switch to Koyu (dark) PDF theme
+    await run(`${byText('.out-row button', 'Koyu')}.click()`);
+    await until(query('.pdf-preview .pdf-sheet.pdf-dark'));
+    const darkBg = await run(`getComputedStyle(document.querySelector('.pdf-preview .pdf-sheet.pdf-dark')).backgroundColor`);
+    assert.equal(darkBg, 'rgb(22, 20, 18)', `Expected dark PDF background rgb(22, 20, 18), got ${darkBg}`);
+
+    // Verify dark printToPDF bytes start with %PDF-
+    const darkPdfHeader = await run(`(async () => {
+      const bytes = await window.ilmekDesktop.printPatternPdf();
+      const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      return String.fromCharCode(arr[0], arr[1], arr[2], arr[3], arr[4]);
+    })()`);
+    assert.equal(darkPdfHeader, '%PDF-', 'Expected valid dark PDF header bytes');
+
+    // Switch to Siyah beyaz then back to Açık
+    await run(`${byText('.out-row button', 'Siyah beyaz')}.click()`);
+    await until('!document.querySelector(".pdf-preview .pdf-sheet.pdf-dark")');
+    await run(`${byText('.out-row button', 'Açık')}.click()`);
+    await wait(60);
     await run(`[...document.querySelectorAll('.out-side label')].find(l => l.innerText.includes('Renk anahtarı')).querySelector('input').click()`);
     await run(`[...document.querySelectorAll('.out-side label')].find(l => l.innerText.includes('İp ve kesim listesi')).querySelector('input').click()`);
 

@@ -16,6 +16,9 @@
     overflow: visible;
     background: white;
   }
+  body:has(#pattern-print .pdf-dark), html:has(#pattern-print .pdf-dark) {
+    background: #161412;
+  }
   body:has(#pattern-print) > :not(#pattern-print) { display: none; }
   #pattern-print { position: static; }
 }
@@ -292,4 +295,52 @@
   font: 10pt/1.25 "IBM Plex Sans", sans-serif;
   zoom: .67;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+}
+
+/* Dark theme printable A4 sheet */
+.pdf-sheet.pdf-dark {
+  color-scheme: dark;
+  background: #161412;
+  color: #F6EBCB;
+}
+
+.pdf-sheet.pdf-dark h1,
+.pdf-sheet.pdf-dark .pdf-legend-name,
+.pdf-sheet.pdf-dark .pdf-line strong,
+.pdf-sheet.pdf-dark .pdf-entry b {
+  color: #FDFBF4;
+}
+
+.pdf-sheet.pdf-dark .pdf-header-main p,
+.pdf-sheet.pdf-dark .pdf-hint,
+.pdf-sheet.pdf-dark .pdf-legend-item small,
+.pdf-sheet.pdf-dark .pdf-line span,
+.pdf-sheet.pdf-dark .pdf-entry span,
+.pdf-sheet.pdf-dark .pdf-list p {
+  color: #B8AA92;
+}
+
+.pdf-sheet.pdf-dark .pdf-header-thumb,
+.pdf-sheet.pdf-dark .pdf-legend {
+  background: #201C18;
+  border-color: rgba(246, 235, 203, 0.16);
+}
+
+.pdf-sheet.pdf-dark .pdf-line,
+.pdf-sheet.pdf-dark .pdf-entry {
+  border-bottom-color: rgba(246, 235, 203, 0.14);
+}
+
+.pdf-sheet.pdf-dark .pdf-box {
+  border-color: #8C7F6A;
+  background: #201C18;
+}
+
+.pdf-sheet.pdf-dark .pdf-chip {
+  border-color: rgba(246, 235, 203, 0.28);
+}
+
+.pdf-sheet.pdf-dark footer {
+  border-top-color: rgba(246, 235, 203, 0.18);
+  color: #F2A900;
 }

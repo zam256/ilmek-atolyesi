@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { useProjectStore } from '../../store/useProjectStore';
-import { Check, Minus, Plus, SlidersHorizontal } from 'lucide-react';
+import { Check, Minus, Palette, Plus, SlidersHorizontal } from 'lucide-react';
 import { ProjectBar } from '../layout/TopBar';
+import { ColorPalettePicker } from './ColorPalettePicker';
 import { StudioTools } from './StudioTools';
 import { LeftToolbar } from './LeftToolbar';
 import { TopStringBar } from './TopStringBar';
@@ -54,6 +55,14 @@ export function StudioTab() {
   const palette = useProjectStore(s => s.project.palette);
   const active = useProjectStore(s => s.activeColorId);
   const select = useProjectStore(s => s.setActiveColorId);
+  const addSwatch = useProjectStore(s => s.addSwatch);
+  const updateSwatch = useProjectStore(s => s.updateSwatch);
+  const removeSwatch = useProjectStore(s => s.removeSwatch);
+  const [picker, setPicker] = useState<
+    | { mode: 'add'; anchorRect: DOMRect }
+    | { mode: 'edit'; colorId: string; anchorRect: DOMRect }
+    | null
+  >(null);
   const canvasRef = useRef<StudioCanvasHandle>(null);
   const didMountRef = useRef(false);
 
@@ -87,14 +96,84 @@ export function StudioTab() {
       {settings ? <RightInspector onClose={() => setSettings(false)} /> :
         <aside className="thread-list">
           <ThreadCount />
-          <h2>İp renkleri</h2>
-          <div className="thread-options">
-            {palette.map(color => <button key={color.id} aria-pressed={active === color.id}
-              onClick={() => select(color.id)} title={color.name + ' · ' + color.hex}>
-              <i style={{background:color.hex}}/><span className="truncate">{color.name}</span>
-              {active === color.id && <Check size={16} className="ml-auto shrink-0"/>}
-            </button>)}
+          <div className="thread-list-head">
+            <h2>İp renkleri</h2>
+            <button
+              type="button"
+              aria-label="Yeni renk ekle"
+              title="Özel renk ekle"
+              className="thread-add-btn focus-ring"
+              onClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setPicker((prev) => (prev?.mode === 'add' ? null : { mode: 'add', anchorRect: rect }));
+              }}
+            >
+              <Plus size={14} />
+              <span>Renk</span>
+            </button>
           </div>
+          <div className="thread-options">
+            {palette.map(color => (
+              <div key={color.id} className="thread-row" data-active={active === color.id ? 'true' : 'false'}>
+                <button
+                  type="button"
+                  aria-pressed={active === color.id}
+                  onClick={() => select(color.id)}
+                  title={color.name + ' · ' + color.hex}
+                >
+                  <i style={{ background: color.hex }} />
+                  <span className="truncate">{color.name}</span>
+                  {active === color.id && <Check size={15} className="ml-auto shrink-0" />}
+                </button>
+                <button
+                  type="button"
+                  className="thread-edit-btn focus-ring"
+                  aria-label={`${color.name} rengini düzenle`}
+                  title="Rengi düzenle"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setPicker((prev) =>
+                      prev?.mode === 'edit' && prev.colorId === color.id
+                        ? null
+                        : { mode: 'edit', colorId: color.id, anchorRect: rect },
+                    );
+                  }}
+                >
+                  <Palette size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+          {picker?.mode === 'add' && (
+            <ColorPalettePicker
+              mode="add"
+              initialHex={palette.find((c) => c.id === active)?.hex ?? '#F2A900'}
+              anchorRect={picker.anchorRect}
+              onClose={() => setPicker(null)}
+              onConfirm={(hex, name) => {
+                addSwatch({ hex, name });
+              }}
+            />
+          )}
+          {picker?.mode === 'edit' && (() => {
+            const target = palette.find((c) => c.id === picker.colorId);
+            if (!target) return null;
+            return (
+              <ColorPalettePicker
+                key={target.id}
+                mode="edit"
+                initialHex={target.hex}
+                initialName={target.name}
+                anchorRect={picker.anchorRect}
+                canDelete={palette.length > 2}
+                onClose={() => setPicker(null)}
+                onLiveChange={(hex, name) => {
+                  updateSwatch(target.id, { hex, name });
+                }}
+                onDelete={() => removeSwatch(target.id)}
+              />
+            );
+          })()}
           <StudioTools />
           <button className="flow-btn" onClick={() => setSettings(true)}><SlidersHorizontal size={16}/>Desen ayarları</button>
         </aside>}

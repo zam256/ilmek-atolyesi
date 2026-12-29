@@ -39,18 +39,40 @@ app.once('browser-window-created', async (_, win) => {
     assert.equal(await run('document.querySelectorAll(".start-page .resume").length'), 0, 'Resume arrow button should be removed');
     assert.equal(await run('document.querySelectorAll(".start-page .projects-grid").length'), 0, 'Inline projects grid should be removed from StartPage');
 
-    // Clicking "Projelerim" button opens the projects drawer with cards
+    // Clicking "Projelerim" button opens the projects drawer with cards and aligned buttons
     await click('.start-page .projects-trigger');
     await until(query('[role="dialog"] article'));
     const cardCount = await run('document.querySelectorAll("[role=dialog] article").length');
     assert.ok(cardCount >= 2, 'Expected at least 2 project cards inside Projelerim drawer');
+    const btnHeights = await run(`(() => {
+      const btns = [...document.querySelectorAll('[role=dialog] article:first-child .grid:first-child button')];
+      return btns.map(b => Math.round(b.getBoundingClientRect().height));
+    })()`);
+    assert.equal(btnHeights.length, 2, 'Expected 2 primary action buttons on project card');
+    assert.equal(btnHeights[0], btnHeights[1], `Expected equal button heights, got ${btnHeights}`);
+    assert.ok(btnHeights[0] <= 38, `Expected single-line button height <= 38, got ${btnHeights[0]}`);
     await click('[aria-label="Paneli kapat"]');
     await until('!document.querySelector("[role=dialog]")');
 
-    // 2. Open Studio via top nav "Düzenle" and verify custom themed dropdown replaced native <select>
+    // 2. Open Studio via top nav "Düzenle" and verify custom themed dropdown + color palette picker
     await click('.flow-header nav button:nth-child(2)');
     await until(query('.project-bar [role="combobox"][aria-label="Desen türü"]'));
     assert.equal(await run('document.querySelectorAll(".project-bar select").length'), 0, 'ProjectBar should not use native <select>');
+
+    // Add a custom thread color via the new color palette picker
+    const initialSwatchCount = await run('document.querySelectorAll(".thread-options .thread-row").length');
+    await click('[aria-label="Yeni renk ekle"]');
+    await until(query('.color-picker-popover input[aria-label="HEX renk kodu"]'));
+    await run(`(() => {
+      const input = document.querySelector('.color-picker-popover input[aria-label="HEX renk kodu"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      setter.call(input, '#E85D75');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await run(`${byText('.color-picker-popover button', 'Palete ekle')}.click()`);
+    await until(`document.querySelectorAll(".thread-options .thread-row").length === ${initialSwatchCount + 1}`);
+    const addedColorTitle = await run('document.querySelector(".thread-options .thread-row:last-child button").title');
+    assert.ok(addedColorTitle.includes('#E85D75'), `Expected added color #E85D75, got ${addedColorTitle}`);
 
     const comboSelector = '.project-bar [role="combobox"][aria-label="Desen türü"]';
     await click(comboSelector);

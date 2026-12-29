@@ -8,6 +8,8 @@ import type {
 import { getSwatchLetter } from '../../data/palettes';
 import { getContrastArrowColor } from '../../core/yarnShader';
 
+export type PdfTheme = 'light' | 'dark' | 'mono';
+
 interface NormalPdfDiagramProps {
   comp: NormalComputation;
   palette: ColorSwatch[];
@@ -16,7 +18,7 @@ interface NormalPdfDiagramProps {
   repeatBoundaryInterval: number;
   includeGrid: boolean;
   includeArrows: boolean;
-  monochrome: boolean;
+  pdfTheme: PdfTheme;
 }
 
 interface AlphaPdfDiagramProps {
@@ -27,7 +29,56 @@ interface AlphaPdfDiagramProps {
   repeatBoundaryInterval: number;
   includeGrid: boolean;
   includeArrows: boolean;
-  monochrome: boolean;
+  pdfTheme: PdfTheme;
+}
+
+function getDiagramPalette(pdfTheme: PdfTheme) {
+  if (pdfTheme === 'dark') {
+    return {
+      isMono: false,
+      accent: '#F2A900',
+      mutedInk: '#B8AA92',
+      guideStroke: 'rgba(246, 235, 203, 0.16)',
+      casing: '#161412',
+      knotStroke: 'rgba(246, 235, 203, 0.42)',
+      tabStroke: 'rgba(246, 235, 203, 0.35)',
+      warpFill: '#24201B',
+      warpStroke: 'rgba(246, 235, 203, 0.48)',
+      checkFill: '#201C18',
+      checkStroke: '#8C7F6A',
+      monoInk: '#F6EBCB',
+    };
+  }
+  if (pdfTheme === 'mono') {
+    return {
+      isMono: true,
+      accent: '#222222',
+      mutedInk: '#333333',
+      guideStroke: '#CCCCCC',
+      casing: '#FFFFFF',
+      knotStroke: '#222222',
+      tabStroke: '#222222',
+      warpFill: '#FFFFFF',
+      warpStroke: '#444444',
+      checkFill: '#FFFFFF',
+      checkStroke: '#333333',
+      monoInk: '#171717',
+    };
+  }
+  return {
+    isMono: false,
+    accent: '#15585D',
+    mutedInk: '#526063',
+    guideStroke: '#D9D2C5',
+    casing: '#FFFFFF',
+    knotStroke: '#3A2E21',
+    tabStroke: '#5E5346',
+    warpFill: '#EFECE4',
+    warpStroke: '#6A6054',
+    checkFill: '#FFFFFF',
+    checkStroke: '#8C8478',
+    monoInk: '#171717',
+  };
 }
 
 const KNOT_GLYPH: Record<NormalKnotType, string> = {
@@ -152,8 +203,10 @@ export function NormalPdfDiagram({
   repeatBoundaryInterval,
   includeGrid,
   includeArrows,
-  monochrome,
+  pdfTheme,
 }: NormalPdfDiagramProps) {
+  const dp = getDiagramPalette(pdfTheme);
+  const monochrome = dp.isMono;
   const sliceRows = Math.max(0, endRow - startRow);
   const labelMap = getSwatchLabelMap(palette);
   const colorById = new Map(palette.map((s) => [s.id, s.hex]));
@@ -191,9 +244,9 @@ export function NormalPdfDiagram({
   }
 
   const startColors = comp.rowStates[startRow] ?? comp.initialStrings;
-  const accent = monochrome ? '#222222' : '#15585D';
-  const mutedInk = monochrome ? '#333333' : '#526063';
-  const guideStroke = monochrome ? '#CCCCCC' : '#D9D2C5';
+  const accent = dp.accent;
+  const mutedInk = dp.mutedInk;
+  const guideStroke = dp.guideStroke;
   const checkX = gridLeft + spanW + 46;
 
   return (
@@ -249,8 +302,8 @@ export function NormalPdfDiagram({
               width="11"
               height="11"
               rx="2"
-              fill="#FFFFFF"
-              stroke={monochrome ? '#333333' : '#8C8478'}
+              fill={dp.checkFill}
+              stroke={dp.checkStroke}
               strokeWidth="1"
             />
           </g>
@@ -308,7 +361,7 @@ export function NormalPdfDiagram({
             <path
               d={d}
               fill="none"
-              stroke="#FFFFFF"
+              stroke={dp.casing}
               strokeWidth={(stringW + 2.2).toFixed(2)}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -351,7 +404,7 @@ export function NormalPdfDiagram({
             >
               {col + 1}
             </text>
-            <path d={tabD} fill={fill} stroke={monochrome ? '#222222' : '#5E5346'} strokeWidth="1" />
+            <path d={tabD} fill={fill} stroke={dp.tabStroke} strokeWidth="1" />
             <text
               x={cx}
               y={topY + (botY - topY) * 0.62}
@@ -385,7 +438,7 @@ export function NormalPdfDiagram({
                 cy={c.y}
                 r={knotR}
                 fill={fill}
-                stroke={monochrome ? '#222222' : '#3A2E21'}
+                stroke={dp.knotStroke}
                 strokeWidth="1.2"
               />
               {monochrome ? (
@@ -506,8 +559,10 @@ export function AlphaPdfDiagram({
   repeatBoundaryInterval,
   includeGrid,
   includeArrows,
-  monochrome,
+  pdfTheme,
 }: AlphaPdfDiagramProps) {
+  const dp = getDiagramPalette(pdfTheme);
+  const monochrome = dp.isMono;
   const sliceRows = Math.max(0, endRow - startRow);
   const cols = comp.cols;
   const labelMap = getSwatchLabelMap(palette);
@@ -561,9 +616,9 @@ export function AlphaPdfDiagram({
   const leftRowNumX = gridLeft - 52 - maxLeftSlot * 30;
   const rightRowNumX = gridLeft + gridW + 52 + maxRightSlot * 30;
   const checkX = rightRowNumX + 28;
-  const accent = monochrome ? '#222222' : '#15585D';
-  const mutedInk = monochrome ? '#333333' : '#526063';
-  const guideStroke = monochrome ? '#CCCCCC' : '#D9D2C5';
+  const accent = dp.accent;
+  const mutedInk = dp.mutedInk;
+  const guideStroke = dp.guideStroke;
 
   // Base weft thread coordinates across this slice
   const baseThread = comp.weftThreads.find((t) => t.isBase);
@@ -652,8 +707,8 @@ export function AlphaPdfDiagram({
               width="11"
               height="11"
               rx="2"
-              fill="#FFFFFF"
-              stroke={monochrome ? '#333333' : '#8C8478'}
+              fill={dp.checkFill}
+              stroke={dp.checkStroke}
               strokeWidth="1"
             />
           </g>
@@ -692,8 +747,8 @@ export function AlphaPdfDiagram({
             </text>
             <path
               d={loopD}
-              fill={monochrome ? '#FFFFFF' : '#EFECE4'}
-              stroke={monochrome ? '#444444' : '#6A6054'}
+              fill={dp.warpFill}
+              stroke={dp.warpStroke}
               strokeWidth="1.2"
               strokeLinecap="round"
             />
@@ -707,7 +762,7 @@ export function AlphaPdfDiagram({
           <path
             d={baseD}
             fill="none"
-            stroke="#FFFFFF"
+            stroke={dp.casing}
             strokeWidth={(knotR * 0.54 + 2).toFixed(2)}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -727,7 +782,7 @@ export function AlphaPdfDiagram({
             height={pillH}
             rx={pillH / 2}
             fill={monochrome ? '#FFFFFF' : baseHex}
-            stroke={monochrome ? '#222222' : '#5E5346'}
+            stroke={dp.tabStroke}
             strokeWidth="0.95"
           />
           <text
@@ -770,7 +825,7 @@ export function AlphaPdfDiagram({
                 <path
                   d={d}
                   fill="none"
-                  stroke="#FFFFFF"
+                  stroke={dp.casing}
                   strokeWidth={(knotR * 0.4 + 2).toFixed(2)}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -792,7 +847,7 @@ export function AlphaPdfDiagram({
               height={pillH}
               rx={pillH / 2}
               fill={fill}
-              stroke={monochrome ? '#222222' : '#5E5346'}
+              stroke={dp.tabStroke}
               strokeWidth="0.95"
             />
             <text
@@ -829,7 +884,7 @@ export function AlphaPdfDiagram({
                 cy={cy}
                 r={knotR}
                 fill={fill}
-                stroke={monochrome ? '#222222' : '#3A2E21'}
+                stroke={dp.knotStroke}
                 strokeWidth="1.15"
               />
               {monochrome || !includeArrows ? (

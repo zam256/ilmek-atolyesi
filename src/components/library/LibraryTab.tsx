@@ -479,9 +479,9 @@ export const LibraryTab: React.FC = () => {
                   )}
 
                   {/* Actions */}
-                  <div className="mt-4 flex items-center gap-1.5 border-t border-[var(--border)] pt-3">
+                  <div className="mt-4 border-t border-[var(--border)] pt-3">
                     {isConfirmingDelete ? (
-                      <div className="flex w-full items-center justify-between gap-1.5 rounded-xl bg-[var(--danger-surface)] border border-[var(--danger)]/40 px-2.5 py-1">
+                      <div className="flex w-full items-center justify-between gap-1.5 rounded-xl bg-[var(--danger-surface)] border border-[var(--danger)]/40 px-2.5 py-1.5">
                         <span className="text-[11px] font-semibold text-[var(--danger)]">
                           Silinsin mi?
                         </span>
@@ -504,46 +504,50 @@ export const LibraryTab: React.FC = () => {
                       </div>
                     ) : (
                       <>
-                        <button
-                          type="button"
-                          onClick={() => void handleOpen(proj.id, 'preview')}
-                          className={`focus-ring flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                            isInProgress
-                              ? 'bg-[var(--amber)] border-[var(--amber)] text-[var(--amber-ink)] hover:brightness-105'
-                              : 'bg-[var(--petrol-surface)] hover:bg-[var(--petrol)] hover:text-[var(--petrol-text-on)] border-[var(--petrol-border)] text-[var(--petrol-ink)]'
-                          }`}
-                        >
-                          <ListChecks className="h-3.5 w-3.5" />
-                          <span>{isInProgress ? 'Devam Et' : 'Canlı Ör'}</span>
-                        </button>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleOpen(proj.id, 'preview')}
+                            className={`focus-ring flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 text-xs font-semibold transition-colors cursor-pointer ${
+                              isInProgress
+                                ? 'bg-[var(--amber)] border-[var(--amber)] text-[var(--amber-ink)] hover:brightness-105'
+                                : 'bg-[var(--petrol-surface)] hover:bg-[var(--petrol)] hover:text-[var(--petrol-text-on)] border-[var(--petrol-border)] text-[var(--petrol-ink)]'
+                            }`}
+                          >
+                            <ListChecks className="h-3.5 w-3.5 shrink-0" />
+                            <span>{isInProgress ? 'Devam Et' : 'Canlı Ör'}</span>
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={() => void handleOpen(proj.id, 'studio')}
-                          className="focus-ring flex items-center justify-center gap-1 rounded-xl bg-[var(--amber-surface)] hover:bg-[var(--amber-surface-strong)] border border-[var(--border-amber)] px-2.5 py-1.5 text-xs font-semibold text-[var(--amber-text)] transition-colors cursor-pointer"
-                          title="Stüdyoda düzenle"
-                        >
-                          <FolderOpen className="h-3.5 w-3.5" />
-                          <span>Düzenle</span>
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleOpen(proj.id, 'studio')}
+                            className="focus-ring flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[var(--amber-surface)] hover:bg-[var(--amber-surface-strong)] border border-[var(--border-amber)] px-2 text-xs font-semibold text-[var(--amber-text)] transition-colors cursor-pointer"
+                            title="Stüdyoda düzenle"
+                          >
+                            <FolderOpen className="h-3.5 w-3.5 shrink-0" />
+                            <span>Düzenle</span>
+                          </button>
+                        </div>
 
-                        <button
-                          type="button"
-                          title="Çoğalt"
-                          onClick={() => void handleDuplicate(proj)}
-                          className="focus-ring rounded-xl bg-[var(--elevated)] hover:bg-[var(--elevated-hover)] border border-[var(--border)] p-1.5 text-[var(--muted)] hover:text-[var(--text-bright)] transition-colors cursor-pointer"
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleDuplicate(proj)}
+                            className="focus-ring flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-[var(--elevated)] hover:bg-[var(--elevated-hover)] border border-[var(--border)] px-2 text-[11px] font-medium text-[var(--muted)] hover:text-[var(--text-bright)] transition-colors cursor-pointer"
+                          >
+                            <Copy className="h-3 w-3 shrink-0" />
+                            <span>Çoğalt</span>
+                          </button>
 
-                        <button
-                          type="button"
-                          title="Sil"
-                          onClick={() => setConfirmDeleteId(proj.id)}
-                          className="focus-ring rounded-xl bg-[var(--elevated)] hover:bg-[var(--danger-surface)] border border-[var(--border)] hover:border-[var(--danger)]/40 p-1.5 text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(proj.id)}
+                            className="focus-ring flex h-7 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-[var(--elevated)] hover:bg-[var(--danger-surface)] border border-[var(--border)] hover:border-[var(--danger)]/40 px-2 text-[11px] font-medium text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3 shrink-0" />
+                            <span>Sil</span>
+                          </button>
+                        </div>
                       </>
                     )}
                   </div>

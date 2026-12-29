@@ -43,7 +43,7 @@ export function TopBar({activeWorkspace = 'home'}: TopBarProps) {
     <div className="flex items-center gap-2">
       <button className="flow-btn" title="Kütüphane (4)" onClick={() => go(tab === 'library' ? activeWorkspace : 'library')}>
         <FolderKanban size={16}/>Kütüphane</button>
-      <button className="flow-btn" title="Dışa aktar (5)" onClick={() => go(tab === 'export' ? activeWorkspace : 'export')}>
+      <button className="flow-btn export-btn" aria-expanded={tab === 'export'} title="Dışa aktar (5)" onClick={() => go(tab === 'export' ? activeWorkspace : 'export')}>
         <Download size={16}/>Dışa aktar</button>
       <KnotGuide/>
       <button className="flow-btn" title={theme === 'dark' ? 'Açık tema' : 'Koyu tema'} onClick={toggle}>

@@ -1,9 +1,3 @@
-[data-theme="dark"] {
-  --bg:#171918; --bg-subtle:#1a1d1c; --panel:#222422; --canvas-bg:#191c1b;
-  --elevated:#303330; --elevated-hover:#393d39; --glass-bg:#222422ed;
-  --text:#f5f0e5; --muted:#bcbab4; --muted-soft:#a19e98;
-  --amber:#ffbc57; --amber-text:#ffbc57; --petrol-ink:#8ed7c7; --petrol-surface:#153b38;
-}
 .flow-header,.flow-header nav,.flow-header nav button,.brand,.flow-btn,.flow-tip,.project-bar,
 .project-bar button,.thread-options button,.weave-start,.sample-grid b,.create-options {
   display:flex; align-items:center; gap:9px;
@@ -29,6 +23,9 @@
   padding:8px 11px;font-size:13px;font-weight:600;white-space:nowrap;justify-content:center;
 }
 .flow-btn:hover,.project-bar button:hover,.create-options .il-tools>button:hover {border-color:var(--amber);background:var(--elevated-hover)}
+.flow-btn.export-btn {background:var(--petrol-surface);border-color:var(--petrol-border);color:var(--petrol-ink)}
+.flow-btn.export-btn:hover {border-color:var(--petrol)}
+.flow-btn.export-btn[aria-expanded=true] {background:var(--petrol);color:var(--petrol-text-on)}
 .flow-tip {flex:none;padding:12px 2vw;background:var(--petrol-surface);font-size:15px;font-weight:500;gap:15px}
 .flow-tip svg,.create-options svg {color:var(--petrol-ink)}
 .start-scroll {height:100%;overflow:auto;display:flex;padding:28px 4vw}
@@ -43,7 +40,7 @@
 }
 .sample-grid button {padding:clamp(12px,1.2vw,20px);text-align:left;transition:border-color .2s}
 .sample-grid:not(:has(button:hover)) button:first-child,.sample-grid button:hover {border-color:var(--amber)}
-.sample-grid canvas {width:100%;background:#151917;border-radius:11px}
+.sample-grid canvas {width:100%;background:var(--canvas-bg);border-radius:11px}
 .sample-grid strong {display:block;margin:16px 4px 3px;font:700 21px var(--font-display)}
 .sample-grid span {color:var(--muted);font-size:14px;margin-left:4px}
 .sample-grid b,.weave-start {justify-content:center;font-size:16px;padding:12px;border-radius:10px;font-weight:600}

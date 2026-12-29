@@ -33,6 +33,17 @@ app.once('browser-window-created', async (_, win) => {
     win.setContentSize(1024, 680);
     await click('[aria-label="Rehberi kapat"]');
     await click('.sample-grid button');
+    const count = query('#thread-count');
+    const preview = query('aside[aria-label="Canlı bileklik önizlemesi"]');
+    await click('[aria-label="İp sayısını artır"]');
+    await until(count + '.value === "13"');
+    await until(preview + '.innerText.includes("312")');
+    await click('[aria-label="İp sayısını azalt"]');
+    await until(count + '.value === "12"');
+    await run(`{const input = ${count}; input.focus(); input.value = '16'; input.blur()}`);
+    await until(preview + '.innerText.includes("384")');
+    await click('.project-bar [title^="Geri al"]');
+    await until(count + '.value === "12"');
     await click('.thread-list .il-tools>button:nth-child(2)');
     await until(query('dialog select'));
     assert.match(await run(query('dialog select') + '.selectedOptions[0].textContent'), /^[A-Z] · /);
@@ -64,6 +75,10 @@ app.once('browser-window-created', async (_, win) => {
     await click('.brand');
     await click('.create-options>button:nth-child(2)');
     await until(query('[title="Yatay Ayna"]'));
+    await click('[aria-label="İp sayısını artır"]');
+    await until(count + '.value === "13"');
+    await until('document.querySelector(".drawing-area").innerText.includes("13 ip · 12 satır")');
+    await until(preview + '.innerText.includes("144")');
     assert.equal(await run(query('[title="Yatay Ayna"]') + '.getAttribute("aria-pressed")'), 'false');
     await click('.weave-start');
     await until(full);

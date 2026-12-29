@@ -856,7 +856,9 @@ export const useProjectStore = create<ProjectStoreState>()(
 
         resizeAlpha: (cols, rows) => {
           const safeCols = Math.max(4, Math.min(48, Math.round(cols)));
-          const safeRows = Math.max(4, Math.min(120, Math.round(rows)));
+          // Full-length copies can already exceed the normal editor's 120-row limit.
+          const maxRows = Math.max(120, get().project.alpha?.rows ?? 0);
+          const safeRows = Math.max(4, Math.min(maxRows, Math.round(rows)));
           updateProject((draft) => {
             const current = draft.alpha ?? buildDefaultAlpha(draft.palette, safeCols, safeRows);
             const nextGrid = Array.from({ length: safeRows }, (_, r) =>
@@ -1231,7 +1233,9 @@ export const useProjectStore = create<ProjectStoreState>()(
 
         resizeNormal: (stringCount, rows) => {
           const safeCount = Math.max(4, Math.min(24, Math.round(stringCount)));
-          const safeRows = Math.max(4, Math.min(120, Math.round(rows)));
+          // Full-length copies can already exceed the normal editor's 120-row limit.
+          const maxRows = Math.max(120, get().project.normal?.rows ?? 0);
+          const safeRows = Math.max(4, Math.min(maxRows, Math.round(rows)));
           updateProject(
             (draft) => {
               const current = draft.normal ?? buildDefaultNormal(draft.palette, safeCount, safeRows);

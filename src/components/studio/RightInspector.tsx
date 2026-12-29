@@ -441,7 +441,7 @@ export function RightInspector({ onClose }: { onClose: () => void }) {
             <div className="space-y-3 rounded-xl border p-2.5" style={{ backgroundColor: 'var(--elevated)', borderColor: 'var(--border)' }}>
               <label className="block space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span style={{ color: 'var(--text)' }}>Sütun</span>
+                  <span style={{ color: 'var(--text)' }}>İp sayısı (sütun)</span>
                   <span
                     className="font-mono-num font-semibold"
                     style={{ color: 'var(--amber-text)' }}
@@ -452,7 +452,7 @@ export function RightInspector({ onClose }: { onClose: () => void }) {
                 <input
                   type="range"
                   min={4}
-                  max={40}
+                  max={48}
                   value={project.alpha.cols}
                   onChange={(e) =>
                     resizeAlpha(Number(e.target.value), project.alpha!.rows)
@@ -474,7 +474,7 @@ export function RightInspector({ onClose }: { onClose: () => void }) {
                 <input
                   type="range"
                   min={4}
-                  max={80}
+                  max={Math.max(120, project.alpha.rows)}
                   value={project.alpha.rows}
                   onChange={(e) =>
                     resizeAlpha(project.alpha!.cols, Number(e.target.value))
@@ -520,7 +520,7 @@ export function RightInspector({ onClose }: { onClose: () => void }) {
                 <input
                   type="range"
                   min={4}
-                  max={Math.max(60, project.normal.rows)}
+                  max={Math.max(120, project.normal.rows)}
                   value={project.normal.rows}
                   onChange={(e) =>
                     resizeNormal(project.normal!.stringCount, Number(e.target.value))

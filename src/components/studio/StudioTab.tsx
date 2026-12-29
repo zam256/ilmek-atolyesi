@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { useProjectStore } from '../../store/useProjectStore';
-import { Check, SlidersHorizontal } from 'lucide-react';
+import { Check, Minus, Plus, SlidersHorizontal } from 'lucide-react';
 import { ProjectBar } from '../layout/TopBar';
 import { StudioTools } from './StudioTools';
 import { LeftToolbar } from './LeftToolbar';
@@ -8,6 +8,44 @@ import { TopStringBar } from './TopStringBar';
 import { StudioCanvas, type StudioCanvasHandle } from './StudioCanvas';
 import { LivePreviewPanel } from './LivePreviewPanel';
 import { RightInspector } from './RightInspector';
+
+function ThreadCount() {
+  const type = useProjectStore(s => s.project.patternType);
+  const count = useProjectStore(s => s.project.patternType === 'alpha'
+    ? s.project.alpha?.cols : s.project.normal?.stringCount);
+  const max = type === 'alpha' ? 48 : 24;
+  if (count == null) return null;
+
+  function resize(value: number) {
+    const { project, resizeAlpha, resizeNormal } = useProjectStore.getState();
+    if (!Number.isInteger(value) || value < 4 || value > max) return;
+    if (project.patternType === 'alpha' && project.alpha && value !== project.alpha.cols) {
+      resizeAlpha(value, project.alpha.rows);
+    } else if (project.patternType === 'normal' && project.normal && value !== project.normal.stringCount) {
+      resizeNormal(value, project.normal.rows);
+    }
+  }
+
+  return <div className="thread-count">
+    <label htmlFor="thread-count">İp sayısı <span>4–{max}</span></label>
+    <div>
+      <button aria-label="İp sayısını azalt" disabled={count <= 4}
+        onClick={() => resize(count - 1)}><Minus size={17}/></button>
+      <input key={type + count} id="thread-count" type="number" min={4} max={max}
+        required defaultValue={count}
+        onKeyDown={e => {
+          if (e.key === 'Escape') e.currentTarget.value = String(count);
+          if (e.key === 'Enter' && e.currentTarget.reportValidity()) e.currentTarget.blur();
+        }}
+        onBlur={e => {
+          if (e.currentTarget.validity.valid) resize(e.currentTarget.valueAsNumber);
+          else e.currentTarget.value = String(count);
+        }}/>
+      <button aria-label="İp sayısını artır" disabled={count >= max}
+        onClick={() => resize(count + 1)}><Plus size={17}/></button>
+    </div>
+  </div>;
+}
 
 export function StudioTab() {
   const patternType = useProjectStore((s) => s.project.patternType);
@@ -48,6 +86,7 @@ export function StudioTab() {
     <div className="flow-editor">
       {settings ? <RightInspector onClose={() => setSettings(false)} /> :
         <aside className="thread-list">
+          <ThreadCount />
           <h2>İp renkleri</h2>
           <div className="thread-options">
             {palette.map(color => <button key={color.id} aria-pressed={active === color.id}

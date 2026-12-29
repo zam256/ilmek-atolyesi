@@ -1413,7 +1413,8 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
     // Auto-fit when switching project, pattern mode, or editor style
     useEffect(() => {
       const styleKey = project.patternType === 'alpha' ? alphaDiagramStyle : normalEditorStyle;
-      const key = `${project.id}:${project.patternType}:${styleKey}`;
+      const width = project.patternType === 'alpha' ? project.alpha?.cols : project.normal?.stringCount;
+      const key = `${project.id}:${project.patternType}:${styleKey}:${width}`;
       if (hasAutoFittedRef.current !== key) {
         hasAutoFittedRef.current = key;
         setStringPopover(null);

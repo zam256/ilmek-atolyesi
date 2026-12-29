@@ -96,3 +96,11 @@ section[aria-label="Canlı örme"] aside {padding:clamp(15px,1.6vw,28px)}
   .flow-editor {overflow:auto}
   .drawing-area {min-width:390px}
 }
+.thread-count label {display:flex;align-items:center;justify-content:space-between;margin:4px 6px 9px;font:700 18px var(--font-display)}
+.thread-count label span {font:500 12px var(--font-sans);color:var(--muted)}
+.thread-count>div {display:grid;grid-template-columns:36px 1fr 36px;gap:6px}
+.thread-count button,.thread-count input {display:grid;place-items:center;height:36px;min-width:0;border-radius:9px;border:1px solid var(--border-strong);background:var(--elevated);color:var(--amber-text)}
+.thread-count button:hover:not(:disabled) {border-color:var(--amber)}
+.thread-count input {appearance:textfield;text-align:center;font-size:17px;font-weight:600;background:var(--bg-subtle);color:var(--text)}
+.thread-count input::-webkit-inner-spin-button,.thread-count input::-webkit-outer-spin-button {appearance:none;margin:0}
+.thread-count input:invalid {border-color:var(--danger)}

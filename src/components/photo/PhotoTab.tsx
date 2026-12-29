@@ -5,6 +5,7 @@ import { convertPhoto, KNOT_HEIGHT, modes, removeBackdrop } from '../../core/pho
 import { CURATED_PALETTES } from '../../data/palettes';
 import { useProjectStore } from '../../store/useProjectStore';
 import { ThemedSelect } from '../ui/ThemedSelect';
+import { ColorSwatchButton } from '../studio/ColorPalettePicker';
 import './photo.css';
 
 const dmcColors = [...new Map(CURATED_PALETTES.flatMap(p => p.swatches)
@@ -264,7 +265,16 @@ export function PhotoTab() {
             <Range label="Kontrast" min={-70} max={100} value={contrast} change={setContrast} />
             <label><input type="checkbox" checked={remove} onChange={e => setRemove(e.target.checked)} /> Arka planı kaldır</label>
             {remove && <Range label="Renk toleransı" min={1} max={120} value={tolerance} change={setTolerance} />}
-            <label><input type="color" value={background} onChange={e => setBackground(e.target.value)} /> Boş alanların rengi</label>
+            <div className="photo-line">
+              <span>Boş alanların rengi</span>
+              <ColorSwatchButton
+                ariaLabel="Boş alanların rengi"
+                value={background}
+                showHex
+                hideNameInput
+                onChange={(nextHex) => setBackground(nextHex)}
+              />
+            </div>
           </aside>
           <div className="photo-results">
             <div className="photo-line">

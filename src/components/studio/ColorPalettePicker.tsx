@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Trash2, X } from 'lucide-react';
+import { Check, Palette, Trash2, X } from 'lucide-react';
 
 const QUICK_THREAD_COLORS = [
   '#F6EBCB', '#E8D5B7', '#D4A574', '#8B5A2B', '#4D2A00', '#2B211A',
@@ -102,6 +102,8 @@ interface ColorPalettePickerProps {
   initialName?: string;
   anchorRect: DOMRect;
   canDelete?: boolean;
+  hideNameInput?: boolean;
+  portalContainer?: HTMLElement | null;
   onClose: () => void;
   onConfirm?: (hex: string, name: string) => void;
   onLiveChange?: (hex: string, name: string) => void;
@@ -114,6 +116,8 @@ export function ColorPalettePicker({
   initialName = '',
   anchorRect,
   canDelete = false,
+  hideNameInput = false,
+  portalContainer,
   onClose,
   onConfirm,
   onLiveChange,
@@ -218,6 +222,7 @@ export function ColorPalettePicker({
   };
 
   const hueBase = hsvToHex(hsv.h, 1, 1);
+  const portalTarget = portalContainer ?? document.body;
 
   return createPortal(
     <div
@@ -300,7 +305,7 @@ export function ColorPalettePicker({
         ))}
       </div>
 
-      {/* Preview + HEX & Name inputs */}
+      {/* Preview + HEX & optional Name inputs */}
       <div className="mt-2.5 flex items-center gap-2">
         <span
           className="h-9 w-9 shrink-0 rounded-lg border"
@@ -313,24 +318,26 @@ export function ColorPalettePicker({
           value={hexDraft}
           maxLength={7}
           onChange={(e) => handleHexInput(e.target.value)}
-          className="cp-input font-mono-num w-24 uppercase"
+          className={`cp-input font-mono-num uppercase ${hideNameInput ? 'min-w-0 flex-1' : 'w-24'}`}
           placeholder="#F2A900"
         />
-        <input
-          type="text"
-          aria-label="Renk adı"
-          value={nameDraft}
-          maxLength={28}
-          onChange={(e) => handleNameInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && mode === 'add') {
-              e.preventDefault();
-              handleSubmit();
-            }
-          }}
-          className="cp-input min-w-0 flex-1"
-          placeholder="Renk adı"
-        />
+        {!hideNameInput && (
+          <input
+            type="text"
+            aria-label="Renk adı"
+            value={nameDraft}
+            maxLength={28}
+            onChange={(e) => handleNameInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && mode === 'add') {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
+            className="cp-input min-w-0 flex-1"
+            placeholder="Renk adı"
+          />
+        )}
       </div>
 
       {/* Footer buttons */}
@@ -382,6 +389,71 @@ export function ColorPalettePicker({
         )}
       </div>
     </div>,
-    document.body,
+    portalTarget,
+  );
+}
+
+interface ColorSwatchButtonProps {
+  value: string;
+  label?: string;
+  nameValue?: string;
+  ariaLabel: string;
+  showHex?: boolean;
+  hideNameInput?: boolean;
+  portalContainer?: HTMLElement | null;
+  className?: string;
+  onChange: (hex: string, name: string) => void;
+}
+
+export function ColorSwatchButton({
+  value,
+  label,
+  nameValue,
+  ariaLabel,
+  showHex = false,
+  hideNameInput = true,
+  portalContainer,
+  className = '',
+  onChange,
+}: ColorSwatchButtonProps) {
+  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
+  const safeHex = normalizeHex(value) ?? '#F2A900';
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        data-open={anchorRect ? 'true' : 'false'}
+        title={`${ariaLabel} (${safeHex})`}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          setAnchorRect((prev) => (prev ? null : rect));
+        }}
+        className={`color-swatch-btn focus-ring ${className}`}
+      >
+        <span className="color-swatch-btn-dot" style={{ backgroundColor: safeHex }} aria-hidden="true" />
+        {(label || showHex) && (
+          <span className="min-w-0 flex-1 truncate text-left">
+            {label ?? safeHex}
+            {label && showHex ? <small className="font-mono-num ml-1.5 opacity-70">{safeHex}</small> : null}
+          </span>
+        )}
+        <Palette size={13} className="shrink-0 opacity-75" aria-hidden="true" />
+      </button>
+
+      {anchorRect && (
+        <ColorPalettePicker
+          mode="edit"
+          initialHex={safeHex}
+          initialName={nameValue}
+          anchorRect={anchorRect}
+          hideNameInput={hideNameInput}
+          portalContainer={portalContainer}
+          onClose={() => setAnchorRect(null)}
+          onLiveChange={(hex, name) => onChange(hex, name)}
+        />
+      )}
+    </>
   );
 }

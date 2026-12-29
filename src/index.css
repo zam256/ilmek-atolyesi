@@ -187,6 +187,52 @@
     color: inherit;
   }
 
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    border: 1.5px solid var(--border-strong);
+    background-color: var(--bg-subtle);
+    cursor: pointer;
+    flex: none;
+    display: inline-grid;
+    place-content: center;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  input[type="checkbox"]:hover:not(:disabled) {
+    border-color: var(--amber);
+  }
+
+  input[type="checkbox"]:checked {
+    background-color: var(--amber);
+    border-color: var(--amber);
+  }
+
+  input[type="checkbox"]:checked::after {
+    content: "";
+    width: 5px;
+    height: 9px;
+    border-right: 2px solid var(--amber-ink);
+    border-bottom: 2px solid var(--amber-ink);
+    transform: translateY(-1px) rotate(45deg);
+  }
+
+  input[type="checkbox"]:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
   ::selection {
     background-color: var(--amber-surface-strong);
     color: var(--text-bright);

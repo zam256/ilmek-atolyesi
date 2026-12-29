@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "src/components/studio/RightInspector.tsx": {
-    "mtime": 1798541247.6001327,
-    "seen": 1798541324.7602158,
-    "ast_hash": "44e9897365bb2915bb8d7a0f376fa3b5",
+    "mtime": 1798541726.5902636,
+    "seen": 1798541771.4192824,
+    "ast_hash": "72eb31387befa6f50e159881041a7118",
     "semantic_hash": ""
   },
   "src/components/studio/StudioCanvas.tsx": {
@@ -90,9 +90,9 @@
     "semantic_hash": ""
   },
   "src/components/studio/StudioTab.tsx": {
-    "mtime": 1798540812.3447895,
-    "seen": 1798540876.0640545,
-    "ast_hash": "069713e846480a4455cc0ba59247421e",
+    "mtime": 1798541703.98849,
+    "seen": 1798541771.419284,
+    "ast_hash": "4895589c6e23d12b79212b9c53035929",
     "semantic_hash": ""
   },
   "src/components/studio/TopStringBar.tsx": {
@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "src/index.css": {
-    "mtime": 1798541262.547978,
-    "seen": 1798541324.7602427,
-    "ast_hash": "d56e9c5cd8318d90262c9ca34b0abdcf",
+    "mtime": 1798541703.7634923,
+    "seen": 1798541771.4193099,
+    "ast_hash": "feebd690084ea922180de8be4a6310e8",
     "semantic_hash": ""
   },
   "src/main.tsx": {
@@ -354,15 +354,15 @@
     "semantic_hash": ""
   },
   "src/components/generator/GeneratorTab.tsx": {
-    "mtime": 1798541261.9069846,
-    "seen": 1798541324.7602026,
-    "ast_hash": "d34c72544fe0baa93ff8fa28fc2d20fe",
+    "mtime": 1798541726.832261,
+    "seen": 1798541771.419268,
+    "ast_hash": "825b1cc2b9979be72823a7c8391e767a",
     "semantic_hash": ""
   },
   "src/components/generator/generator.css": {
-    "mtime": 1798541262.419979,
-    "seen": 1798541324.7602038,
-    "ast_hash": "2db0c41a12942b85fcdd649a538bc04f",
+    "mtime": 1798541736.5351639,
+    "seen": 1798541771.4192693,
+    "ast_hash": "76e98da378db8eabea25a0b9de3519ff",
     "semantic_hash": ""
   },
   "src/components/layout/KnotGuide.tsx": {
@@ -378,15 +378,15 @@
     "semantic_hash": ""
   },
   "src/components/photo/PhotoTab.tsx": {
-    "mtime": 1798541261.7809858,
-    "seen": 1798541324.7602084,
-    "ast_hash": "4c79b8bb7b8bbf2bdb980fc707370fb6",
+    "mtime": 1798541726.7192621,
+    "seen": 1798541771.4192748,
+    "ast_hash": "4b5e7db8304872c47f25febf54d921b8",
     "semantic_hash": ""
   },
   "src/components/photo/photo.css": {
-    "mtime": 1798492264.6614783,
-    "seen": 1798539774.4309864,
-    "ast_hash": "ba4fbb8badcb83610724f07bf3e17ff7",
+    "mtime": 1798541736.6581626,
+    "seen": 1798541771.4192758,
+    "ast_hash": "7871851260f6b6444fee213f5e7ceb53",
     "semantic_hash": ""
   },
   "src/components/preview/WeavingPanel.tsx": {
@@ -396,21 +396,21 @@
     "semantic_hash": ""
   },
   "src/components/studio/StudioTools.tsx": {
-    "mtime": 1798538457.7281225,
-    "seen": 1798539774.4309945,
-    "ast_hash": "dbb53c4b7236fc30637e99393626ba4d",
+    "mtime": 1798541726.3532658,
+    "seen": 1798541771.4192853,
+    "ast_hash": "8883efd549bcb8db0dda4fefa42ec169",
     "semantic_hash": ""
   },
   "src/components/studio/tools.css": {
-    "mtime": 1798536832.8042963,
-    "seen": 1798539774.4309962,
-    "ast_hash": "57b62173f0ee493601a926005f687353",
+    "mtime": 1798541726.4742646,
+    "seen": 1798541771.4192872,
+    "ast_hash": "df4b4bfee029eeb50ca967122086c33d",
     "semantic_hash": ""
   },
   "src/components/three/BraceletViewer.tsx": {
-    "mtime": 1798541247.485134,
-    "seen": 1798541324.7602212,
-    "ast_hash": "cb00363c44746dc132c3c9d558d3e7e3",
+    "mtime": 1798541726.9602597,
+    "seen": 1798541771.4192884,
+    "ast_hash": "3de61ec5ece4ea337728e3c9bd452c16",
     "semantic_hash": ""
   },
   "src/components/three/model.ts": {
@@ -426,9 +426,9 @@
     "semantic_hash": ""
   },
   "src/components/ui/ThemedSelect.tsx": {
-    "mtime": 1798541237.7682347,
-    "seen": 1798541324.7602243,
-    "ast_hash": "c9c1f1026081f423e63e5d0da0751ee2",
+    "mtime": 1798541704.0984888,
+    "seen": 1798541771.419291,
+    "ast_hash": "8692efcd0343a2f356421da4690d4850",
     "semantic_hash": ""
   },
   "src/core/patternGenerator.ts": {
@@ -456,9 +456,9 @@
     "semantic_hash": ""
   },
   "src/flow.css": {
-    "mtime": 1798541262.035983,
-    "seen": 1798541324.7602417,
-    "ast_hash": "9c03eb1601a0a2928d237a12bad4f2db",
+    "mtime": 1798541703.876491,
+    "seen": 1798541771.4193091,
+    "ast_hash": "c67050336a7153da42f5e2e2e25a8dd5",
     "semantic_hash": ""
   },
   "tests/bracelet3d.test.mjs": {
@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "tests/editor-flow.cjs": {
-    "mtime": 1798540022.1076176,
-    "seen": 1798540066.8230386,
-    "ast_hash": "d6b59e0474094b89d61cd0f10b75cac4",
+    "mtime": 1798541736.7781615,
+    "seen": 1798541771.4193175,
+    "ast_hash": "6839096cd8dfbb1b9d3a6432bdfd9065",
     "semantic_hash": ""
   },
   "tests/patternGenerator.test.mjs": {
@@ -480,9 +480,9 @@
     "semantic_hash": ""
   },
   "tests/projects-and-select.cjs": {
-    "mtime": 1798541308.3145053,
-    "seen": 1798541324.7602532,
-    "ast_hash": "f59766744179f85d1084f3ff5874d159",
+    "mtime": 1798541736.8951602,
+    "seen": 1798541771.4193203,
+    "ast_hash": "91b8a3f8b16083047df10daec1c9a6df",
     "semantic_hash": ""
   },
   "tests/studioTools.test.mjs": {
@@ -510,9 +510,9 @@
     "semantic_hash": ""
   },
   "src/components/studio/ColorPalettePicker.tsx": {
-    "mtime": 1798540812.2377906,
-    "seen": 1798540876.064048,
-    "ast_hash": "00ecba978019851abe07225e27039061",
+    "mtime": 1798541704.2134879,
+    "seen": 1798541771.4192798,
+    "ast_hash": "302b06a49995579f0d8fbc304218ea95",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -7,6 +7,7 @@ export interface ThemedSelectOption<T extends string> {
   label: string;
   description?: string;
   accent?: 'amber' | 'petrol';
+  swatchColor?: string;
 }
 
 interface ThemedSelectProps<T extends string> {
@@ -48,7 +49,8 @@ export function ThemedSelect<T extends string>({
   const menuRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
 
-  const shouldShowDot = showDot ?? options.some((o) => o.accent !== undefined);
+  const hasSwatches = options.some((o) => o.swatchColor !== undefined);
+  const shouldShowDot = !hasSwatches && (showDot ?? options.some((o) => o.accent !== undefined));
   const selectedOption = options.find((o) => o.value === value);
 
   const closeMenu = useCallback((restoreFocus = false) => {
@@ -169,6 +171,13 @@ export function ThemedSelect<T extends string>({
         className={`themed-select-trigger focus-ring ${className}`}
         data-open={open ? 'true' : 'false'}
       >
+        {selectedOption?.swatchColor && (
+          <span
+            className="themed-select-swatch"
+            aria-hidden="true"
+            style={{ backgroundColor: selectedOption.swatchColor }}
+          />
+        )}
         {shouldShowDot && selectedOption && (
           <span
             className="themed-select-dot"
@@ -220,6 +229,13 @@ export function ThemedSelect<T extends string>({
                   data-highlighted={isHighlighted ? 'true' : 'false'}
                   data-accent={isPetrol ? 'petrol' : 'amber'}
                 >
+                  {opt.swatchColor && (
+                    <span
+                      className="themed-select-swatch shrink-0"
+                      aria-hidden="true"
+                      style={{ backgroundColor: opt.swatchColor }}
+                    />
+                  )}
                   {shouldShowDot && (
                     <span
                       className="themed-select-dot shrink-0"

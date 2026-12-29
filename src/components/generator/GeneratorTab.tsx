@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Heart, Lock, LockOpen, Sparkles, Blend, Check } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
 import { ThemedSelect } from '../ui/ThemedSelect';
+import { ColorSwatchButton } from '../studio/ColorPalettePicker';
 import { renderRealisticBracelet } from '../../core/canvasRenderer';
 import {
   createRecipe, decodeRecipe, defaults, difficulties, encodeRecipe, families, generatePattern,
@@ -165,8 +166,14 @@ export function GeneratorTab() {
         <h2>Renk paleti</h2>
         {choice('harmony', 'Renk uyumu', harmonies)}
         {slider('count', 'Renk sayısı', 2, Math.min(12, s.width))}
-        <div className="gen-locks">{colors.map((color, i) => <div key={i}>
-          <input type="color" aria-label={i+1 + '. renk'} value={color} onChange={e => lock(i, e.target.value.toUpperCase())}/>
+        <div className="gen-locks">{colors.map((color, i) => <div key={i} className="gen-lock-cell">
+          <ColorSwatchButton
+            ariaLabel={`${i + 1}. renk`}
+            value={color}
+            hideNameInput
+            className="gen-color-btn"
+            onChange={(nextHex) => lock(i, nextHex.toUpperCase())}
+          />
           <button title={s.locks[i] ? 'Kilidi aç' : 'Rengi sabitle'} onClick={() => lock(i, s.locks[i] ? null : color)}>
             {s.locks[i] ? <Lock size={13}/> : <LockOpen size={13}/>}
           </button>

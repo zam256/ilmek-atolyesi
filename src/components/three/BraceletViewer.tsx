@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Expand, Minus, Pause, Play, Plus, RotateCcw, X } from 'lucide-react';
 import { getProjectRepeatCount, getProjectSizing, useProjectStore } from '../../store/useProjectStore';
 import { ThemedSelect } from '../ui/ThemedSelect';
+import { ColorSwatchButton } from '../studio/ColorPalettePicker';
 import { loadViewer, modelFor, type SceneOptions, type Viewer } from './model';
 import './viewer.css';
 
@@ -96,8 +97,20 @@ export function BraceletViewer({onReady, busy=false}: {onReady?:(viewer:Viewer|n
       {options.form !== 'Düz' && <label>Bilek çevresi <output>{cm} cm</output>
         <input type="range" min="10" max="26" step=".5" value={cm} onChange={e => setCm(+e.target.value)}/>
       </label>}
-      {options.form === 'Bilekte' && <label>Ten rengi<input type="color" value={options.skin}
-        onChange={e => setOptions({...options, skin:e.target.value})}/></label>}
+      {options.form === 'Bilekte' && (
+        <div className="b3-select-row">
+          <span>Ten rengi</span>
+          <ColorSwatchButton
+            ariaLabel="Ten rengi"
+            value={options.skin}
+            showHex
+            hideNameInput
+            portalContainer={wide ? dialog.current : undefined}
+            className="b3-select"
+            onChange={(nextHex) => setOptions({ ...options, skin: nextHex })}
+          />
+        </div>
+      )}
       {select('fiber','İp türü',['Muline','Mumlu','Naylon','Metalik'])}
       {select('backdrop','Arka plan',['Stüdyo','Beyaz','Ahşap','Kumaş','Şeffaf'])}
       {select('quality','Kalite',['Düşük','Orta','Yüksek'])}

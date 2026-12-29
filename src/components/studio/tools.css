@@ -1,19 +1,62 @@
-.il-tools { display:grid; gap:5px; font-size:12px; }
-.il-tools button,.il-tools select,.il-tools input:not([type=checkbox]) { display:flex; align-items:center; gap:9px; border:1px solid var(--border-strong); border-radius:8px; background:var(--elevated); padding:7px 10px; cursor:pointer; color:var(--text); }
-.il-tools button:hover {border-color:var(--amber)}
-.il-tools>button svg {color:var(--amber-text)}
-.il-tools dialog[open] {display:flex; flex-direction:column; gap:15px; margin:auto; width:min(610px,90vw); padding:22px; background:var(--panel); color:var(--text); border:1px solid var(--border-strong); border-radius:16px; font-size:14px; max-height:85vh; overflow:auto}
-.il-tools dialog::backdrop {background:#080604b8}
-.il-tools header,.il-line,.il-choice {display:flex; align-items:center; justify-content:space-between; gap:10px}
-.il-tools h2 {font:600 19px var(--font-display)}
-.il-tools label {min-width:0; flex:1; font-size:13px}
-.il-tools select,.il-tools input:not([type=checkbox]) {width:100%;margin-top:6px;min-width:0}
-.il-tools input[type=color] {height:36px}
-.il-tools input:not([type]) {cursor:text}
-.il-tools input {accent-color:var(--amber)}
-.il-tools .il-primary {background:var(--amber);color:var(--amber-ink);justify-content:center;font-weight:600;padding:11px}
-.il-tools button:disabled {opacity:.5}
-.il-tools p {color:var(--muted);font-size:13px}
-.il-tools canvas {width:100%;background:var(--canvas-bg);border-radius:12px;flex-shrink:0}
-.il-choice i {height:24px;width:24px;flex-shrink:0;border-radius:50%}
-.il-warning {background:var(--amber-surface);padding:10px;border-radius:8px}
+.il-tools { display:grid; gap:6px; font-size:12px; }
+.il-tools > button,
+.il-symbols button,
+.il-close {
+  display:inline-flex; align-items:center; gap:9px; border:1px solid var(--border-strong);
+  border-radius:9px; background:var(--elevated); padding:8px 11px; cursor:pointer; color:var(--text);
+  font-weight:600; transition:border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.il-tools > button:hover,
+.il-symbols button:hover:not(:disabled),
+.il-close:hover {
+  border-color:var(--amber); background:var(--elevated-hover); color:var(--text-bright);
+}
+.il-tools > button svg { color:var(--amber-text); flex:none; }
+.il-tools dialog[open] {
+  display:flex; flex-direction:column; gap:16px; margin:auto; width:min(620px,92vw);
+  padding:22px; background:var(--panel); color:var(--text); border:1px solid var(--border-strong);
+  border-radius:18px; box-shadow:var(--shadow-lg); font-size:13.5px; max-height:88vh; overflow:auto;
+}
+.il-tools dialog::backdrop { background:rgba(14,11,8,0.62); backdrop-filter:blur(4px); }
+.il-tools header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:10px; border-bottom:1px solid var(--border); }
+.il-tools h2 { font:700 18px var(--font-display); color:var(--text-bright); }
+.il-close { width:34px; height:34px; padding:0; justify-content:center; color:var(--muted); }
+.il-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:end; }
+.il-text-grid { display:grid; grid-template-columns:132px 1fr 1fr; gap:12px; align-items:end; }
+.il-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.il-field-label { font-size:12px; font-weight:600; color:var(--muted); }
+.il-field input[type=text],
+.il-field input:not([type]) {
+  width:100%; min-height:38px; padding:7px 11px; border-radius:9px;
+  border:1px solid var(--border-strong); background:var(--bg-subtle); color:var(--text-bright);
+  cursor:text; font-size:13.5px;
+}
+.il-select,
+.il-color-trigger {
+  width:100%; min-height:38px; padding:6px 10px; font-size:13px;
+}
+.il-symbols { display:flex; flex-wrap:wrap; gap:6px; }
+.il-symbols button { flex:1; justify-content:center; min-width:42px; padding:7px 8px; }
+.il-checks { display:flex; flex-direction:column; gap:9px; }
+.il-check { display:inline-flex; align-items:center; gap:9px; cursor:pointer; font-size:13px; color:var(--text); }
+.il-tools .il-primary {
+  display:flex; align-items:center; justify-content:center; gap:8px; width:100%;
+  border-radius:10px; border:1px solid var(--amber); background:var(--amber);
+  color:var(--amber-ink); font-weight:700; font-size:14px; padding:11px 16px;
+  cursor:pointer; transition:filter 140ms ease;
+}
+.il-tools .il-primary:hover:not(:disabled) { filter:brightness(1.07); }
+.il-tools button:disabled { opacity:.45; cursor:default; }
+.il-tools p { color:var(--muted); font-size:12.5px; line-height:1.45; }
+.il-tools p[role=alert] { color:var(--danger); font-weight:500; }
+.il-tools canvas {
+  width:100%; border-radius:12px; flex-shrink:0; border:1px solid var(--border);
+  background-color:var(--canvas-bg); background-image:var(--canvas-pattern); background-size:32px 32px;
+}
+.il-warning {
+  background:var(--amber-surface); border:1px solid var(--border-amber);
+  color:var(--text-bright); padding:10px 12px; border-radius:9px; font-size:12.5px;
+}
+@media(max-width:560px) {
+  .il-pair, .il-text-grid { grid-template-columns:1fr; }
+}

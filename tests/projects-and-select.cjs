@@ -109,6 +109,29 @@ app.once('browser-window-created', async (_, win) => {
     const addedColorTitle = await run('document.querySelector(".thread-options .thread-row:last-child button").title');
     assert.ok(addedColorTitle.includes('#E85D75'), `Expected added color #E85D75, got ${addedColorTitle}`);
 
+    // Verify edit color button height matches the sibling swatch button
+    const rowMetrics = await run(`(() => {
+      const row = document.querySelector('.thread-options .thread-row');
+      const mainH = Math.round(row.children[0].getBoundingClientRect().height);
+      const editH = Math.round(row.children[1].getBoundingClientRect().height);
+      return { mainH, editH };
+    })()`);
+    assert.ok(rowMetrics.editH >= 36, `Expected edit button height >= 36, got ${rowMetrics.editH}`);
+    assert.ok(Math.abs(rowMetrics.mainH - rowMetrics.editH) <= 6, `Edit button height (${rowMetrics.editH}) should match row (${rowMetrics.mainH})`);
+
+    // Verify Akıllı renk değiştirme dialog uses themed controls (zero native select / color inputs)
+    await click('.thread-list .il-tools > button:nth-child(2)');
+    await until(query('dialog[open]'));
+    const nativeInDialog = await run('document.querySelectorAll("dialog[open] select, dialog[open] input[type=color]").length');
+    assert.equal(nativeInDialog, 0, 'Akıllı renk değiştirme should not use native select or color input');
+    await run(`[...document.querySelectorAll('dialog[open] label')].find(l => l.innerText.includes('özel bir tonla')).querySelector('input').click()`);
+    await until(query('dialog[open] .il-color-trigger'));
+    await click('dialog[open] .il-color-trigger');
+    await until(query('dialog[open] .color-picker-popover'));
+    await click('dialog[open] [aria-label="Renk seçiciyi kapat"]');
+    await click('dialog[open] [aria-label="Kapat"]');
+    await until('!document.querySelector("dialog[open]")');
+
     const comboSelector = '.project-bar [role="combobox"][aria-label="Desen türü"]';
     await click(comboSelector);
     await until(query('[role="listbox"][aria-label="Desen türü"]'));

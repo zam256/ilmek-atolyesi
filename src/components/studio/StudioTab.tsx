@@ -129,6 +129,7 @@ export function StudioTab() {
                   type="button"
                   className="thread-edit-btn focus-ring"
                   aria-label={`${color.name} rengini düzenle`}
+                  aria-expanded={picker?.mode === 'edit' && picker.colorId === color.id}
                   title="Rengi düzenle"
                   onClick={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
@@ -139,7 +140,7 @@ export function StudioTab() {
                     );
                   }}
                 >
-                  <Palette size={13} />
+                  <Palette size={18} />
                 </button>
               </div>
             ))}

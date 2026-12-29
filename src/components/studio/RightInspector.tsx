@@ -24,6 +24,7 @@ import {
 } from '../../store/useProjectStore';
 import { CURATED_PALETTES, getSwatchLetter } from '../../data/palettes';
 import { ThemedSelect } from '../ui/ThemedSelect';
+import { ColorSwatchButton } from './ColorPalettePicker';
 import { buildNormalLoopClosure } from '../../core/normalBridge';
 import {
   analyzeNormalLoop,
@@ -673,12 +674,11 @@ export function RightInspector({ onClose }: { onClose: () => void }) {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <input
-                    type="color"
+                  <ColorSwatchButton
+                    ariaLabel={`${sw.name} rengini seç`}
                     value={sw.hex}
-                    onChange={(e) => updateSwatch(sw.id, { hex: e.target.value })}
-                    className="h-8 w-10 shrink-0 cursor-pointer rounded border bg-transparent"
-                    style={{ borderColor: 'var(--border)' }}
+                    hideNameInput
+                    onChange={(nextHex) => updateSwatch(sw.id, { hex: nextHex })}
                   />
                   <input
                     type="text"

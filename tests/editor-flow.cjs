@@ -45,8 +45,8 @@ app.once('browser-window-created', async (_, win) => {
     await click('.project-bar [title^="Geri al"]');
     await until(count + '.value === "12"');
     await click('.thread-list .il-tools>button:nth-child(2)');
-    await until(query('dialog select'));
-    assert.match(await run(query('dialog select') + '.selectedOptions[0].textContent'), /^[A-Z] · /);
+    await until(query('dialog [role="combobox"]'));
+    assert.match(await run(query('dialog [role="combobox"]') + '.innerText.trim()'), /^[A-Z] · /);
     await click('dialog [aria-label="Kapat"]');
     await click('[title="Yatay Ayna"]');
     await click('.weave-start');

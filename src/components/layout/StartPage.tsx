@@ -4,12 +4,10 @@ import {
   FolderKanban,
   ImagePlus,
   ListChecks,
-  Pencil,
   Plus,
-  Sparkles,
   WandSparkles,
 } from 'lucide-react';
-import { generateThumbnailDataUrl, renderRealisticBracelet } from '../../core/canvasRenderer';
+import { renderRealisticBracelet } from '../../core/canvasRenderer';
 import { getProjectWeavingSummary } from '../../core/weavingProgress';
 import { useProjectStore } from '../../store/useProjectStore';
 import type { BraceletProject } from '../../types/bracelet';
@@ -61,62 +59,18 @@ function Sample({ pattern }: { pattern: BraceletProject }) {
   return <canvas width="720" height="340" ref={ref} aria-label={pattern.title} />;
 }
 
-function getDimensionsLabel(project: BraceletProject): string {
-  if (project.patternType === 'alpha' && project.alpha) {
-    return `${project.alpha.cols} × ${project.alpha.rows}`;
-  }
-  if (project.patternType === 'normal' && project.normal) {
-    return `${project.normal.stringCount} ip · ${project.normal.rows} satır`;
-  }
-  return '—';
-}
-
 export function StartPage() {
   const go = useProjectStore(s => s.setActiveTab);
   const create = useProjectStore(s => s.createNewProject);
-  const openProject = useProjectStore(s => s.openProject);
-  const projectsList = useProjectStore(s => s.projectsList);
+  const projectsCount = useProjectStore(s => s.projectsList.length);
   const activeProject = useProjectStore(s => s.project);
-  const title = activeProject.title;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [lazyThumbs, setLazyThumbs] = useState<Record<string, string>>({});
 
-  const recentProjects = useMemo(() => projectsList.slice(0, 4), [projectsList]);
   const activeSummary = useMemo(
     () => getProjectWeavingSummary(activeProject),
     [activeProject],
   );
-
-  useEffect(() => {
-    let cancelled = false;
-    const pending = recentProjects.filter((p) => {
-      const key = `${p.id}:${p.updatedAt}`;
-      return !p.thumbnailDataUrl && !lazyThumbs[key];
-    });
-    if (pending.length === 0) return;
-
-    const timer = window.setTimeout(() => {
-      if (cancelled) return;
-      const updates: Record<string, string> = {};
-      for (const item of pending) {
-        const key = `${item.id}:${item.updatedAt}`;
-        try {
-          updates[key] = generateThumbnailDataUrl(item, 220);
-        } catch {
-          // Ignore thumbnail errors for individual items
-        }
-      }
-      if (!cancelled && Object.keys(updates).length > 0) {
-        setLazyThumbs((prev) => ({ ...prev, ...updates }));
-      }
-    }, 30);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [recentProjects, lazyThumbs]);
 
   async function start(pattern?: BraceletProject, type: 'alpha' | 'normal' = 'alpha') {
     setBusy(true);
@@ -133,8 +87,8 @@ export function StartPage() {
     <div className="start-page">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1>İlmek Atölyesi</h1>
-          <p>Kayıtlı projelerinden kaldığın yerden devam et veya hazır bir desenle başla.</p>
+          <h1>Hazır bir desenle başla</h1>
+          <p>Beğendiğin deseni seç. Renklerini bir sonraki adımda değiştirebilirsin.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           {activeSummary && activeSummary.isStarted && !activeSummary.isCompleted && (
@@ -147,113 +101,20 @@ export function StartPage() {
               <span>Örmeye devam et · %{activeSummary.percent}</span>
             </button>
           )}
-          <button className="flow-btn resume" onClick={() => go('studio')}>
-            <span className="truncate">Devam et · {title}</span><ArrowRight size={17}/>
+          <button
+            type="button"
+            className="flow-btn projects-trigger"
+            onClick={() => go('library')}
+          >
+            <FolderKanban size={17} />
+            <span>Projelerim</span>
+            <span className="projects-count">{projectsCount}</span>
           </button>
         </div>
       </div>
 
       {failed && <p role="alert">Proje oluşturulamadı. Kaydı kontrol edip tekrar dene.</p>}
 
-      {recentProjects.length > 0 && (
-        <section className="projects-section" aria-label="Projelerim">
-          <div className="projects-head">
-            <div className="projects-head-title">
-              <h2>Projelerim</h2>
-              <span className="projects-count">{projectsList.length}</span>
-            </div>
-            <button type="button" className="flow-btn" onClick={() => go('library')}>
-              <FolderKanban size={15} />
-              <span>Tüm projeler</span>
-            </button>
-          </div>
-          <div className="projects-grid">
-            {recentProjects.map((proj) => {
-              const isActive = proj.id === activeProject.id;
-              const summary = getProjectWeavingSummary(proj);
-              const thumbSrc = proj.thumbnailDataUrl || lazyThumbs[`${proj.id}:${proj.updatedAt}`];
-              const isInProgress = Boolean(summary && summary.isStarted && !summary.isCompleted);
-              return (
-                <article
-                  key={proj.id}
-                  className={`project-card ${isActive ? 'is-active' : ''}`}
-                >
-                  <div className="project-card-thumb">
-                    {thumbSrc ? (
-                      <img src={thumbSrc} alt={proj.title} />
-                    ) : (
-                      <Sparkles size={20} style={{ color: 'var(--muted-soft)' }} />
-                    )}
-                    <span
-                      className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide border ${
-                        proj.patternType === 'alpha'
-                          ? 'bg-[var(--amber-surface)] text-[var(--amber-text)] border-[var(--border-amber)]'
-                          : 'bg-[var(--petrol-surface)] text-[var(--petrol-ink)] border-[var(--petrol-border)]'
-                      }`}
-                    >
-                      {proj.patternType === 'alpha' ? 'Alpha' : 'Normal'}
-                    </span>
-                    {isActive && (
-                      <span className="absolute right-2 top-2 rounded-full bg-[var(--amber)] px-2 py-0.5 text-[10px] font-bold text-[var(--amber-ink)]">
-                        Aktif
-                      </span>
-                    )}
-                  </div>
-                  <div className="project-card-body">
-                    <h3
-                      className="font-display truncate text-sm font-semibold"
-                      style={{ color: 'var(--text-bright)' }}
-                      title={proj.title}
-                    >
-                      {proj.title}
-                    </h3>
-                    <div className="project-card-meta">
-                      <span className="font-mono-num">{getDimensionsLabel(proj)}</span>
-                      <span>{proj.palette.length} renk</span>
-                    </div>
-                    {summary && summary.isStarted ? (
-                      <div className="project-card-progress">
-                        <div className="project-card-bar">
-                          <span style={{ width: `${summary.percent}%` }} />
-                        </div>
-                        <span className="font-mono-num text-[11px]" style={{ color: summary.isCompleted ? 'var(--petrol-ink)' : 'var(--amber-text)' }}>
-                          {summary.isCompleted
-                            ? 'Örme tamamlandı ✓'
-                            : `%${summary.percent} · ${summary.done}/${summary.total} düğüm${summary.fullLength ? ' · Tam Boy' : ''}`}
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="text-[11px]" style={{ color: 'var(--muted-soft)' }}>
-                        Örmeye hazır
-                      </span>
-                    )}
-                    <div className="project-card-actions">
-                      <button
-                        type="button"
-                        className={isInProgress ? 'is-continue' : ''}
-                        onClick={() => void openProject(proj.id, 'preview')}
-                      >
-                        <ListChecks size={14} />
-                        <span>{isInProgress ? 'Örmeye devam et' : 'Canlı ör'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        title="Stüdyoda düzenle"
-                        onClick={() => void openProject(proj.id, 'studio')}
-                      >
-                        <Pencil size={13} />
-                        <span>Düzenle</span>
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      <h2 className="start-section-title">Hazır bir desenle başla</h2>
       <fieldset disabled={busy} className="sample-grid">
         {patterns.map(p => <button key={p.title} onClick={() => void start(p)}>
           <Sample pattern={p}/>

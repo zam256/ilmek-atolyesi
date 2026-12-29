@@ -64,7 +64,7 @@ app.once('browser-window-created', async (_, win) => {
     const reload = once(wc, 'did-finish-load');
     wc.reload();
     await reload;
-    await click('.resume');
+    await click('.flow-header nav button:nth-child(2)');
     await click('.weave-start');
     await until(progress + '?.includes("1 / 576")');
     await click('.flow-header nav button:nth-child(2)');

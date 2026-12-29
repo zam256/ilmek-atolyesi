@@ -34,25 +34,31 @@ app.once('browser-window-created', async (_, win) => {
     win.setContentSize(1280, 800);
     await click('[aria-label="Rehberi kapat"]');
 
-    // 1. Entry page shows Projelerim section with seeded projects
-    await until(query('.projects-grid .project-card'));
-    const cardCount = await run('document.querySelectorAll(".projects-grid .project-card").length');
-    assert.ok(cardCount >= 2, 'Expected at least 2 project cards on StartPage');
+    // 1. Entry page is clean: no .resume arrow button and no inline .projects-grid
+    await until(query('.start-page .projects-trigger'));
+    assert.equal(await run('document.querySelectorAll(".start-page .resume").length'), 0, 'Resume arrow button should be removed');
+    assert.equal(await run('document.querySelectorAll(".start-page .projects-grid").length'), 0, 'Inline projects grid should be removed from StartPage');
 
-    // 2. Open Studio and verify custom themed dropdown replaced native <select>
-    await click('.start-page .resume');
+    // Clicking "Projelerim" button opens the projects drawer with cards
+    await click('.start-page .projects-trigger');
+    await until(query('[role="dialog"] article'));
+    const cardCount = await run('document.querySelectorAll("[role=dialog] article").length');
+    assert.ok(cardCount >= 2, 'Expected at least 2 project cards inside Projelerim drawer');
+    await click('[aria-label="Paneli kapat"]');
+    await until('!document.querySelector("[role=dialog]")');
+
+    // 2. Open Studio via top nav "Düzenle" and verify custom themed dropdown replaced native <select>
+    await click('.flow-header nav button:nth-child(2)');
     await until(query('.project-bar [role="combobox"][aria-label="Desen türü"]'));
-    const nativeSelectCount = await run('document.querySelectorAll(".project-bar select").length');
-    assert.equal(nativeSelectCount, 0, 'ProjectBar should not use native <select>');
+    assert.equal(await run('document.querySelectorAll(".project-bar select").length'), 0, 'ProjectBar should not use native <select>');
 
-    // Open dropdown, verify options, switch Normal -> Alpha -> Normal, test Escape close
     const comboSelector = '.project-bar [role="combobox"][aria-label="Desen türü"]';
     await click(comboSelector);
     await until(query('[role="listbox"][aria-label="Desen türü"]'));
     const optionTexts = await run('[...document.querySelectorAll("[role=listbox] [role=option]")].map(o => o.innerText.trim().split("\\n")[0])');
     assert.deepEqual(optionTexts, ['Alpha', 'Normal']);
 
-    // Press Escape to close dropdown
+    // Escape closes dropdown
     await run(`${query(comboSelector)}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await until('!document.querySelector("[role=listbox]")');
 
@@ -81,7 +87,6 @@ app.once('browser-window-created', async (_, win) => {
     const summaryBeforeReload = await run(`${progress}.match(/3 \\/ \\d+/)?.[0]`);
     assert.ok(summaryBeforeReload, 'Expected "3 / <total>" in weaving sidebar');
 
-    // Wait briefly for IndexedDB update
     await wait(250);
 
     // Reload the app completely
@@ -89,32 +94,34 @@ app.once('browser-window-created', async (_, win) => {
     wc.reload();
     await reload;
 
-    // Entry screen should show the project with 3 / <total> progress and "Örmeye devam et"
-    await until(query('.projects-grid .project-card'));
-    await until(`document.querySelector(".projects-grid").innerText.includes(${JSON.stringify(summaryBeforeReload.replace(' / ', '/'))})`);
+    // Entry screen shows .resume-weave shortcut AND clicking Projelerim shows saved progress
+    await until(query('.start-page .resume-weave'));
+    await click('.start-page .projects-trigger');
+    await until(query('[role="dialog"] article'));
+    const compactSummary = summaryBeforeReload.replace(' / ', '/');
+    await until(`document.querySelector("[role=dialog]").innerText.includes(${JSON.stringify(compactSummary)})`);
 
-    // Click "Örmeye devam et" inside the first project card -> opens Canlı Örme with Tam Boy restored
-    await run('document.querySelector(".projects-grid .project-card .is-continue").click()');
+    // Click "Devam Et" on the card -> opens Canlı Örme with Tam Boy restored
+    await run(`${byText('[role=dialog] article button', 'Devam Et')}.click()`);
     await until(progress);
     await until(`${progress}?.includes(${JSON.stringify(summaryBeforeReload)})`);
     assert.equal(await run(`${full}.getAttribute("aria-pressed")`), 'true', 'Tam Boy mode should be restored');
 
-    // 4. Switch to a different project via StartPage, weave 1 knot, then switch back to the first project
-    await click('.brand');
-    await until(query('.projects-grid .project-card'));
-    const secondTitle = await run('document.querySelectorAll(".projects-grid .project-card h3")[1].textContent');
-    await run('document.querySelectorAll(".projects-grid .project-card .project-card-actions button:first-child")[1].click()');
+    // 4. Switch to a second project via Projelerim, weave 1 knot, verify BOTH projects preserve progress
+    await click('.flow-header .flow-btn');
+    await until(query('[role="dialog"] article'));
+    const secondTitle = await run('document.querySelectorAll("[role=dialog] article h3")[1].textContent');
+    await run(`[...document.querySelectorAll("[role=dialog] article")[1].querySelectorAll("button")].find(b => b.innerText.trim().startsWith("Canlı Ör")).click()`);
     await until(`document.querySelector('section[aria-label="Canlı örme"] h2')?.textContent === ${JSON.stringify(secondTitle)}`);
     await run(`${finishKnot}.click()`);
     await until(`${progress}?.includes("1 / ")`);
     await wait(250);
 
-    // Return to StartPage and confirm BOTH projects show their own progress
-    await click('.brand');
-    await until(query('.projects-grid .project-card'));
-    const firstCardProgress = await run(`document.querySelector(".projects-grid").innerText`);
-    assert.ok(firstCardProgress.includes(summaryBeforeReload.replace(' / ', '/')), 'First project progress preserved');
-    assert.ok(firstCardProgress.includes('1/'), 'Second project progress saved');
+    await click('.flow-header .flow-btn');
+    await until(query('[role="dialog"] article'));
+    const drawerText = await run('document.querySelector("[role=dialog]").innerText');
+    assert.ok(drawerText.includes(compactSummary), 'First project progress preserved');
+    assert.ok(drawerText.includes('(1/'), 'Second project progress saved');
 
     console.log('PROJECTS_AND_SELECT_OK');
     app.exit(0);

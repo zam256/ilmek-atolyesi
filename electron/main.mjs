@@ -253,7 +253,7 @@ async function runSmokeTest(win) {
     let result = null;
     for (let i = 0; i < 32; i += 1) {
       result = await win.webContents.executeJavaScript(`(() => {
-        document.querySelector('.start-page .resume')?.click();
+        document.querySelector('.flow-header nav button:nth-child(2)')?.click();
         const titleInput = document.querySelector('input[aria-label="Proje adı"]');
         const canvases = Array.from(document.querySelectorAll('canvas'));
         const nonEmptyCanvas = canvases.some((c) => c.width > 0 && c.height > 0);

@@ -31,9 +31,3 @@ npm run build:win     # NSIS kurulum ve portable exe -> release/
 ```
 
 `v*` etiketleri gönderildiğinde GitHub Actions (`.github/workflows/release.yml`) **Linux** (`ubuntu-latest`) ve **Windows** (`windows-latest`) kurulum paketlerini otomatik olarak derleyip GitHub Release'e yükler. (macOS hedefi içermez.)
-
-## Çevrimdışı sesli örme
-
-Tam Şablon → Canlı Örme ekranında **Anlatım** talimatları okur. Mikrofon simgesine tıklayıp **Dinliyor** durumunu bekleyin. “Devam”, “geri”, “tekrar”, “hangi sıra”, “ne kadar kaldı” veya “sırayı bitir” diyebilirsiniz. Ayarlarda diğer komutları görebilir, “Asistan” ön ekini etkinleştirebilirsiniz. “Dur” dinlemeyi yalnızca “başla” komutuyla sınırlar. Mikrofonu tamamen kapatmak için simgesine tekrar basın veya ekrandan çıkın.
-
-Ses tanıma cihazda çalışır. Mikrofon kaydı saklanmaz. Sesli talimatlar hazır Türkçe parçalardan oluşturulur. Renk adları yaklaşık eşleşmelerdir. Dağıtım dosyaları ve lisanslar [public/voice](public/voice/NOTICE.txt) içindedir. Vite bunları paketleme sırasında dist/voice dizinine kopyalar. Kurulumdan sonra model indirme veya API anahtarı gerekmez.

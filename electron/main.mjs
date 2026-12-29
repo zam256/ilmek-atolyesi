@@ -428,23 +428,14 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
 
-    session.defaultSession.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
-      if (permission === 'media') {
-        return wc === mainWindow?.webContents && details.mediaType === 'audio' &&
-          [APP_ORIGIN, APP_ORIGIN + '/'].includes(requestingOrigin);
-      }
+    session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
       if (permission === 'clipboard-sanitized-write') {
         return typeof requestingOrigin === 'string' && requestingOrigin.startsWith(APP_ORIGIN);
       }
       return false;
     });
 
-    session.defaultSession.setPermissionRequestHandler((wc, permission, callback, details) => {
-      if (permission === 'media') {
-        return callback(wc === mainWindow?.webContents && details.isMainFrame &&
-          details.requestingUrl.startsWith(APP_ORIGIN + '/') &&
-          details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio');
-      }
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
       if (permission === 'clipboard-sanitized-write') {
         return callback(true);
       }

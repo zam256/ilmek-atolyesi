@@ -3,6 +3,7 @@ import { Box, Check, CheckCircle2, ChevronLeft, RotateCcw } from 'lucide-react';
 import type {
   AlphaComputation, AlphaKnotCell, BraceletProject, NormalComputation, NormalKnotResult,
 } from '../../types/bracelet';
+import { VoiceAssistant } from './VoiceAssistant';
 import { GuideDialog } from '../layout/KnotGuide';
 import { getContrastArrowColor } from '../../core/yarnShader';
 
@@ -106,8 +107,11 @@ function WeavingSession({ storageKey, rows, project }: SessionProps) {
   return (
     <section aria-label="Canlı örme" className="glass-panel grid min-h-0 grid-rows-1 grid-cols-[minmax(0,1fr)_310px] overflow-hidden rounded-2xl">
       <div className="flex min-h-0 min-w-0 flex-col">
-        <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] px-5 py-4">
+        <div className="relative flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-5 py-4">
           <h2 className="truncate font-display font-semibold">{project.title}</h2>
+          <VoiceAssistant knot={finished ? undefined : current} row={rowIndex} position={position}
+            done={done} total={total} nextRow={offsets[rowIndex+1]} move={move} blocked={!!guideKnot}
+            base={project.palette.find(c=>c.id===project.alpha?.baseColorId)?.hex ?? '#808080'}/>
           <span className="shrink-0 text-sm font-semibold text-[var(--amber-text)]">
             {finished ? 'Tüm sıralar tamamlandı' : `Sıra ${rowIndex + 1} / ${rows.length}`}
           </span>

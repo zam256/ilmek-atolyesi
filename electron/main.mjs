@@ -253,8 +253,8 @@ async function runSmokeTest(win) {
     let result = null;
     for (let i = 0; i < 32; i += 1) {
       result = await win.webContents.executeJavaScript(`(() => {
-        const inputs = Array.from(document.querySelectorAll('input'));
-        const titleInput = inputs.find((el) => el.value && el.value.includes('Kehribar Dalga'));
+        document.querySelector('.start-page .resume')?.click();
+        const titleInput = document.querySelector('input[aria-label="Proje adı"]');
         const canvases = Array.from(document.querySelectorAll('canvas'));
         const nonEmptyCanvas = canvases.some((c) => c.width > 0 && c.height > 0);
         const fontsLoaded = Array.from(document.fonts)
@@ -263,7 +263,7 @@ async function runSmokeTest(win) {
         return {
           title: document.title,
           isDesktop: Boolean(window.ilmekDesktop && window.ilmekDesktop.isDesktop),
-          hasTitle: Boolean(titleInput),
+          hasTitle: Boolean(titleInput?.value.trim()),
           titleValue: titleInput ? titleInput.value : '',
           canvasCount: canvases.length,
           nonEmptyCanvas,

@@ -1,10 +1,9 @@
-import { StudioTools } from './StudioTools';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  ChevronRight,
+  ArrowLeft,
   Diamond,
   Eye,
   GitMerge,
@@ -412,16 +411,15 @@ export function RightInspector({ onClose }: { onClose: () => void }) {
           onClick={onClose}
           title="İp renklerine dön"
           aria-label="İp renklerine dön"
-          className="focus-ring flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-[var(--elevated-hover)]"
+          className="focus-ring flex h-7 gap-1 text-xs cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-[var(--elevated-hover)]"
           style={{ color: 'var(--muted)' }}
         >
-          <ChevronRight className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" /> Renkler
         </button>
       </div>
 
       {/* Scrollable body */}
       <div className="flex-1 space-y-5 overflow-y-auto px-3.5 py-3.5">
-        <StudioTools />
         {/* 1. Boyutlar */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">

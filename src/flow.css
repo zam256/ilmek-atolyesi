@@ -19,7 +19,7 @@
 .flow-header nav button {padding:9px 4px;color:var(--muted);font-weight:600;font-size:15px}
 .flow-header nav b {display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--elevated)}
 .flow-header nav button[aria-current],.flow-header nav button:hover {color:var(--amber-text)}
-.flow-header nav button[aria-current] b,.weave-start,.sample-grid button:first-child b,.sample-grid button:hover b {
+.flow-header nav button[aria-current] b,.weave-start,.sample-grid:not(:has(button:hover)) button:first-child b,.sample-grid button:hover b {
   color:var(--amber-ink); background:var(--amber);
 }
 .flow-header nav button>svg {margin-left:1.5vw;color:var(--muted-soft)}
@@ -42,7 +42,7 @@
   border-radius:17px;border:1px solid var(--border-strong);background:var(--panel);overflow:hidden;
 }
 .sample-grid button {padding:clamp(12px,1.2vw,20px);text-align:left;transition:border-color .2s}
-.sample-grid button:first-child,.sample-grid button:hover {border-color:var(--amber)}
+.sample-grid:not(:has(button:hover)) button:first-child,.sample-grid button:hover {border-color:var(--amber)}
 .sample-grid canvas {width:100%;background:#151917;border-radius:11px}
 .sample-grid strong {display:block;margin:16px 4px 3px;font:700 21px var(--font-display)}
 .sample-grid span {color:var(--muted);font-size:14px;margin-left:4px}

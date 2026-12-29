@@ -2135,22 +2135,6 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
           </div>
         )}
 
-        {/* Bottom-left subtle shortcut hint */}
-        <div
-          className="glass-panel pointer-events-none absolute bottom-3 left-[76px] z-10 hidden items-center gap-2 rounded-full px-3 py-1 text-[11px] md:flex"
-          style={{ color: 'var(--muted-soft)' }}
-        >
-          {project.patternType === 'normal' ? (
-            normalEditorStyle === 'pixels' ? (
-              <span>Sürükle: Renk boya · Sağ tık: Renk al · Boşluk+Sürükle: Kaydır · Tekerlek: Yakınlaştır</span>
-            ) : (
-              <span>Sağ tık: Düğüm döndür · Boşluk+Sürükle: Kaydır · Tekerlek: Yakınlaştır</span>
-            )
-          ) : (
-            <span>Sürükle: Boya · Boşluk+Sürükle: Kaydır · Tekerlek: Yakınlaştır</span>
-          )}
-        </div>
-
         {/* Bottom-right glass HUD: live hover pill + zoom controls */}
         <div className="absolute right-3 bottom-3 z-20 flex flex-col items-end gap-2">
           <div

@@ -205,6 +205,15 @@ function WorkspaceOverlayDrawer({
   );
 }
 
+function EditorHint() {
+  const normal = useProjectStore(s => s.project.patternType === 'normal');
+  const knots = useProjectStore(s => s.normalEditorStyle === 'knots');
+  const tip = normal && knots
+    ? 'Düğümü döndürmek için sağ tıkla.'
+    : 'Soldan renk seç ve sürükleyerek boya.' + (normal ? ' Sağ tıkla renk al.' : '');
+  return <span>{tip} Boşluk ve sürükleme ile kaydır, tekerlekle yakınlaştır.</span>;
+}
+
 export function App(): React.ReactElement {
   const isInitialized = useProjectStore((s) => s.isInitialized);
   const initialize = useProjectStore((s) => s.initialize);
@@ -398,7 +407,7 @@ export function App(): React.ReactElement {
         <footer className="flow-tip"><Lightbulb size={19}/>
           {currentWorkspace === 'home'
             ? 'Hazır desenler yeni proje olarak açılır. Kayıtlı bilekliklerini Kütüphane’de bulabilirsin.'
-            : 'Soldan ip rengini seç ve desenini düzenle. Hazır olduğunda “Örmeye başla”ya tıkla.'}
+            : <EditorHint />}
         </footer>}
     </div>
   );

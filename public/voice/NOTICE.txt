@@ -1,0 +1,17 @@
+İlmek Atölyesi — offline voice components
+
+vosk.js: vosk-browser 0.0.8, Ciaran O'Reilly, Apache License 2.0
+https://www.npmjs.com/package/vosk-browser/v/0.0.8
+Distributed verbatim from package/dist/vosk.js. Includes Vosk (Alpha Cephei),
+Kaldi and uuid. See Apache-2.0.txt, uuid-LICENSE.txt and inline notices.
+https://github.com/alphacep/vosk-api
+https://github.com/kaldi-asr/kaldi
+
+tr03.tar.gz: Alpha Cephei vosk-model-small-tr-0.3, Apache License 2.0
+https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip
+Repacked as a tar.gz with root directory model/. Model files unchanged.
+
+tr.wav and tr.json: Turkish instruction phrases generated locally by scripts/voice.py
+using Piper TTS 1.9.3 and dcx514ai/piper-tr-turkish-tts-high (Cem, last.q8.onnx,
+model card license MIT). Only the resulting recordings and index are distributed.
+https://huggingface.co/dcx514ai/piper-tr-turkish-tts-high

@@ -31,18 +31,23 @@ function color(hex: string) {
   }
   return name;
 }
+export function numbered(label:'sıra'|'düğüm'|'sütun', n:number) {
+  const limit = {'sıra':20,'düğüm':24,'sütun':16}[label];
+  return n > 0 && n <= limit ? [label+' '+n] : [label,...numberWords(n)];
+}
 export function instruction(k: AlphaKnotCell | NormalKnotResult, level: string, colors: boolean, base: string) {
-  const shade = (hex: string) => colors ? [color(hex)] : [];
   if (!('knotType' in k)) {
-    return [...(level==='Uzman'?[]:['sütun',...numberWords(k.col+1),'atkı']),...shade(k.hex),
-      k.direction==='R'?'soldan sağa':'sağdan sola',...(level==='Başlangıç'?['çözgü',...shade(base)]:[])];
+    return [...(level==='Uzman'?[]:numbered('sütun',k.col+1)),
+      ...(colors?[color(k.hex)+' ipi kullan']:[]),
+      k.direction==='R'?'soldan sağa ör':'sağdan sola ör',
+      ...(level==='Başlangıç' && colors?['çözgü ipi '+color(base)]:[])];
   }
   const left = k.winnerStringIndex===k.leftStringIndex;
-  const brief = {FK:'ileri',BK:'geri',FBK:'ileri geri',BFK:'geri ileri'};
-  const full = {FK:'iki ileri bağ at',BK:'iki geri bağ at',FBK:'bir ileri ardından bir geri bağ at',BFK:'bir geri ardından bir ileri bağ at'};
-  const active = [left?'sol':'sağ',...shade(k.winnerHex)];
-  if (level==='Uzman') return [...active,brief[k.knotType]];
-  return [...active,'aktif', ...(level==='Başlangıç'?[left?'sağ':'sol',...shade(left?k.rightHex:k.leftHex),'sabit','sabit ipi gergin tut']:[]),
+  const brief = {FK:'ileri',BK:'geri',FBK:'önce ileri sonra geri',BFK:'önce geri sonra ileri'};
+  const full = {FK:'iki kez ileri bağla',BK:'iki kez geri bağla',FBK:'önce ileri, sonra geri bağla',BFK:'önce geri, sonra ileri bağla'};
+  const active = (left?'soldaki ':'sağdaki ')+(colors?color(k.winnerHex)+' ':'')+'ipi al';
+  if (level==='Uzman') return [active,brief[k.knotType]];
+  return [active, ...(level==='Başlangıç'?[left?'sağdaki ipi gergin tut':'soldaki ipi gergin tut']:[]),
     full[k.knotType],...(level==='Başlangıç'?[k.swaps?'ipler yer değiştirir':'ipler aynı tarafta kalır']:[])];
 }
 
@@ -116,31 +121,51 @@ export function listen(onCommand:(text:string)=>void, ready:()=>void, fail:()=>v
   return {close,mute(value:boolean){muted=value;input?.port.postMessage(!value)}};
 }
 
+// Assemble a single utterance from mono PCM, so speed changes preserve pitch
+// and never cause adjacent phrases to overlap. scripts/voice.py writes PCM16.
+export function utterance(wav: ArrayBuffer, index: Record<string,[number,number]>, words:string[]) {
+  const header = wav.slice(0,44);
+  const view = new DataView(header);
+  const rate = view.getUint32(24,true);
+  const chunks: ArrayBuffer[] = [];
+  for(const word of words){
+    const [offset,length] = index[word];
+    const start = 44+offset*2;
+    chunks.push(wav.slice(start,start+length*2));
+    const pause = /^([0-9]+|bin|yüz|sıra|düğüm|sütun)$/.test(word) ? .045 : .19;
+    chunks.push(new ArrayBuffer(2*Math.round(rate*pause)));
+  }
+  const bytes=chunks.reduce((n,c)=>n+c.byteLength,0);
+  view.setUint32(4,36+bytes,true);
+  view.setUint32(40,bytes,true);
+  return new Blob([header,...chunks],{type:'audio/wav'});
+}
+
 export function narrator() {
-  const ctx=new AudioContext();
-  const gain=ctx.createGain();
-  gain.connect(ctx.destination);
   const clips=Promise.all([fetch(url('tr.json')).then(r=>r.json() as Promise<Record<string,[number,number]>>),
-    fetch(url('tr.wav')).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))]);
-  let sources:AudioBufferSourceNode[]=[],version=0;
-  function stop(){version++;sources.forEach(s=>s.stop());sources=[];}
-  return {stop,close(){stop();void ctx.close()},async speak(words:string[],rate:number,volume:number,end:()=>void){
+    fetch(url('tr.wav')).then(r=>r.arrayBuffer())]);
+  let playing: HTMLAudioElement | undefined;
+  let version=0;
+  function stop(){
+    version++;
+    if (!playing) return;
+    playing.onended=playing.onerror=null;
+    playing.pause();
+    URL.revokeObjectURL(playing.src);
+    playing=undefined;
+  }
+  return {stop,close:stop,async speak(words:string[],rate:number,volume:number,end:()=>void){
     stop();
     const current=version;
-    const [index,buffer]=await clips;
+    const [index,wav]=await clips;
     if(current!==version) return;
-    gain.gain.value=volume;
-    let time=ctx.currentTime+.025;
-    for(const word of words){
-      const [offset,length]=index[word];
-      const source=ctx.createBufferSource();
-      source.buffer=buffer;
-      source.playbackRate.value=rate;
-      source.connect(gain);
-      source.start(time,offset/22050,length/22050);
-      time+=length/22050/rate;
-      sources.push(source);
-    }
-    sources[sources.length-1].onended=()=>{if(version===current)end()};
+    const audio=new Audio(URL.createObjectURL(utterance(wav,index,words)));
+    playing=audio;
+    audio.volume=volume;
+    audio.preservesPitch=true;
+    audio.playbackRate=rate;
+    audio.onended=audio.onerror=()=>{if(version===current){stop();end()}};
+    try { await audio.play(); }
+    catch(error) { if(current===version){stop();throw error} }
   }};
 }

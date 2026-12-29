@@ -9,6 +9,7 @@ import {BraceletViewer} from '../three/BraceletViewer';
 import type {Viewer} from '../three/model';
 import {patternDocument,exportPatternPdf} from './PatternPdf';
 import type {PdfTheme} from './PdfPatternDiagram';
+import {ThemedSelect} from '../ui/ThemedSelect';
 import './export.css';
 
 const flags={includeTitle:'Proje başlığı',includeLegend:'Renk tablosu',includeYarnGuide:'İp rehberi',includeGrid:'Izgara',includeArrows:'Yön okları',realistic:'Gerçekçi ip dokusu'};
@@ -17,6 +18,17 @@ const pdfThemes: ReadonlyArray<{ id: PdfTheme; label: string }> = [
   { id: 'light', label: 'Açık' },
   { id: 'dark', label: 'Koyu' },
   { id: 'mono', label: 'Siyah beyaz' },
+];
+const lengthOptions = [
+  { value: '0', label: 'Tam bilek boyu' },
+  ...Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} tekrar` })),
+];
+const scaleOptions = [1, 2, 3, 4].map((i) => ({ value: String(i), label: `${i}×` }));
+const backgroundOptions: ReadonlyArray<{ value: ExportStaticOptions['background']; label: string }> = [
+  { value: 'parchment', label: 'Açık' },
+  { value: 'obsidian', label: 'Koyu' },
+  { value: 'theme', label: 'Uygulama teması' },
+  { value: 'transparent', label: 'Şeffaf' },
 ];
 
 export function ExportStudio(){
@@ -110,8 +122,7 @@ export function ExportStudio(){
         {format==='PNG' && <div className="out-row"><button aria-pressed={!photo} onClick={()=>setPhoto(false)}>Şablon</button><button aria-pressed={photo} onClick={()=>setPhoto(true)}>3B bileklik</button></div>}
         {pdf && <div className="out-row"><button aria-pressed={!book} onClick={()=>setBook(false)}>Tek desen</button><button aria-pressed={book} onClick={()=>setBook(true)}>Desen kitapçığı</button></div>}
         {image3D?<p>Önizlemede bilekliği döndürün ve arka planı seçin. PNG görselinin uzun kenarı 2560 piksel olur.</p>:<>
-          <label>Uzunluk<select value={length} onChange={e=>setLength(+e.target.value)}><option value={0}>Tam bilek boyu</option>
-            {Array.from({length:12},(_,i)=><option key={i} value={i+1}>{i+1} tekrar</option>)}</select></label>
+          <label className="out-select-row">Uzunluk<ThemedSelect ariaLabel="Uzunluk" value={String(length)} options={lengthOptions} onChange={(v) => setLength(+v)} className="out-select" /></label>
           {pdf?<>
             <h3>PDF teması</h3>
             <div className="out-row">
@@ -132,11 +143,8 @@ export function ExportStudio(){
             <label><input type="checkbox" checked={settings.includeLegend} onChange={()=>setSettings({...settings,includeLegend:!settings.includeLegend})}/> Renk anahtarı</label>
             <label><input type="checkbox" checked={settings.includeYarnGuide} onChange={()=>setSettings({...settings,includeYarnGuide:!settings.includeYarnGuide})}/> İp ve kesim listesi</label>
           </>:<>
-            {format==='PNG' && <label>Çözünürlük<select value={settings.scale} onChange={e=>setSettings({...settings,scale:+e.target.value as ExportStaticOptions['scale']})}>
-              {[1,2,3,4].map(i=><option key={i} value={i}>{i}×</option>)}</select></label>}
-            <label>Arka plan<select value={settings.background} onChange={e=>setSettings({...settings,background:e.target.value as ExportStaticOptions['background']})}>
-              <option value="parchment">Açık</option><option value="obsidian">Koyu</option><option value="theme">Uygulama teması</option><option value="transparent">Şeffaf</option>
-            </select></label>
+            {format==='PNG' && <label className="out-select-row">Çözünürlük<ThemedSelect ariaLabel="Çözünürlük" value={String(settings.scale)} options={scaleOptions} onChange={(v) => setSettings({...settings, scale: +v as ExportStaticOptions['scale']})} className="out-select" /></label>}
+            <label className="out-select-row">Arka plan<ThemedSelect ariaLabel="Arka plan" value={settings.background} options={backgroundOptions} onChange={(v) => setSettings({...settings, background: v})} className="out-select" /></label>
             <h3>Şablon içeriği</h3>
             {(Object.keys(flags) as (keyof typeof flags)[]).filter(k=>k!=='realistic'||format==='PNG').map(k=>
               <label key={k}><input type="checkbox" checked={settings[k]} onChange={()=>setSettings({...settings,[k]:!settings[k]})}/> {flags[k]}</label>)}

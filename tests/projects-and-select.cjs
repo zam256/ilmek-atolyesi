@@ -38,9 +38,44 @@ app.once('browser-window-created', async (_, win) => {
     await until(query('.start-page .projects-trigger'));
     assert.equal(await run('document.querySelectorAll(".start-page .resume").length'), 0, 'Resume arrow button should be removed');
     assert.equal(await run('document.querySelectorAll(".start-page .projects-grid").length'), 0, 'Inline projects grid should be removed from StartPage');
+    const headerHeights = await run(`(() => {
+      const proj = document.querySelector('.flow-header .flow-btn');
+      const exp = document.querySelector('.flow-header .export-btn');
+      const guide = document.querySelector('.flow-header .knot-guide-btn');
+      return [proj, exp, guide].map(el => Math.round(el.getBoundingClientRect().height));
+    })()`);
+    assert.equal(headerHeights[0], headerHeights[1], `TopBar heights mismatch: ${headerHeights}`);
+    assert.equal(headerHeights[1], headerHeights[2], `TopBar heights mismatch: ${headerHeights}`);
+
+    // Verify opening a starter pattern does NOT auto-save it into Projelerim
+    const countBeforeSample = await run('Number(document.querySelector(".start-page .projects-count")?.textContent)');
+    await click('.sample-grid button');
+    await until(query('.project-bar'));
+    await click('.brand');
+    await until(query('.start-page .projects-count'));
+    const countAfterDraft = await run('Number(document.querySelector(".start-page .projects-count")?.textContent)');
+    assert.equal(countAfterDraft, countBeforeSample, 'Opening a sample should NOT auto-save into Projelerim');
+
+    // Now manually click Kaydet and verify it IS added to Projelerim
+    await click('.flow-header nav button:nth-child(2)');
+    await until(query('.project-bar [title="Şimdi kaydet"]'));
+    await click('.project-bar [title="Şimdi kaydet"]');
+    await until(`${query('.project-bar [title="Şimdi kaydet"]')}.innerText.includes("Kaydedildi")`);
+    await click('.brand');
+    await until(query('.start-page .projects-count'));
+    const countAfterSave = await run('Number(document.querySelector(".start-page .projects-count")?.textContent)');
+    assert.equal(countAfterSave, countBeforeSample + 1, 'Clicking Kaydet should save draft into Projelerim');
+
+    // Switch back to first seeded Normal project so remaining checks run on Normal
+    await click('.start-page .projects-trigger');
+    await until(query('[role="dialog"] article'));
+    const firstNormalIdx = await run(`[...document.querySelectorAll('[role=dialog] article')].findIndex(a => a.innerText.includes('NORMAL'))`);
+    assert.ok(firstNormalIdx >= 0, 'Expected a Normal project in Projelerim');
+    await run(`[...document.querySelectorAll('[role=dialog] article')[${firstNormalIdx}].querySelectorAll('button')].find(b => b.innerText.trim().startsWith('Düzenle')).click()`);
+    await until(query('.project-bar'));
 
     // Clicking "Projelerim" button opens the projects drawer with cards and aligned buttons
-    await click('.start-page .projects-trigger');
+    await click('.flow-header .flow-btn');
     await until(query('[role="dialog"] article'));
     const cardCount = await run('document.querySelectorAll("[role=dialog] article").length');
     assert.ok(cardCount >= 2, 'Expected at least 2 project cards inside Projelerim drawer');

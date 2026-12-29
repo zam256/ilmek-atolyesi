@@ -38,6 +38,7 @@ app.once('browser-window-created', async (_, win) => {
     // 1. Open Export drawer and select PDF for the default Normal project
     await click('.export-btn');
     await until(byText('.out-row button', 'PDF'));
+    assert.equal(await run('document.querySelectorAll(".out select").length'), 0, 'ExportStudio should not use native <select>');
     await run(`${byText('.out-row button', 'PDF')}.click()`);
 
     // Page 1 must immediately show the vector diagram SVG with knot circles and continuous paths

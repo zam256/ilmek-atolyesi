@@ -11,9 +11,13 @@ export interface ThemedSelectOption<T extends string> {
 
 interface ThemedSelectProps<T extends string> {
   ariaLabel: string;
-  value: T;
+  value: T | '';
   options: ReadonlyArray<ThemedSelectOption<T>>;
   onChange: (value: T) => void;
+  placeholder?: string;
+  showDot?: boolean;
+  disabled?: boolean;
+  portalContainer?: HTMLElement | null;
   className?: string;
 }
 
@@ -29,6 +33,10 @@ export function ThemedSelect<T extends string>({
   value,
   options,
   onChange,
+  placeholder = 'Seçin',
+  showDot,
+  disabled = false,
+  portalContainer,
   className = '',
 }: ThemedSelectProps<T>) {
   const [open, setOpen] = useState(false);
@@ -40,7 +48,8 @@ export function ThemedSelect<T extends string>({
   const menuRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
 
-  const selectedOption = options.find((o) => o.value === value) ?? options[0];
+  const shouldShowDot = showDot ?? options.some((o) => o.accent !== undefined);
+  const selectedOption = options.find((o) => o.value === value);
 
   const closeMenu = useCallback((restoreFocus = false) => {
     setOpen(false);
@@ -53,15 +62,16 @@ export function ThemedSelect<T extends string>({
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    const estimatedHeight = options.length * 52 + 12;
+    const rowHeight = options.some((o) => o.description) ? 50 : 36;
+    const estimatedHeight = Math.min(280, options.length * rowHeight + 12);
     const spaceBelow = window.innerHeight - rect.bottom - 12;
     const openUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
-    const menuWidth = Math.max(rect.width, 196);
+    const menuWidth = Math.max(rect.width, 168);
     const maxLeft = Math.max(8, window.innerWidth - menuWidth - 8);
     const left = Math.min(Math.max(8, rect.left), maxLeft);
     const top = openUp ? Math.max(8, rect.top - 6) : Math.min(window.innerHeight - 8, rect.bottom + 6);
     setCoords({ top, left, minWidth: menuWidth, openUp });
-  }, [options.length]);
+  }, [options]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -78,7 +88,10 @@ export function ThemedSelect<T extends string>({
       }
       closeMenu(false);
     };
-    const handleScrollOrResize = () => {
+    const handleScrollOrResize = (e: Event) => {
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+        return;
+      }
       closeMenu(false);
     };
     document.addEventListener('pointerdown', handlePointerDown);
@@ -97,36 +110,28 @@ export function ThemedSelect<T extends string>({
   }, [open, value, options]);
 
   const commit = (next: T) => {
-    if (next !== value) {
-      onChange(next);
-    }
+    onChange(next);
     closeMenu(true);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (disabled) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (!open) {
-        setOpen(true);
-      } else {
-        setHighlightedIndex((i) => (i + 1) % options.length);
-      }
+      if (!open) setOpen(true);
+      else setHighlightedIndex((i) => (i + 1) % options.length);
       return;
     }
     if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (!open) {
-        setOpen(true);
-      } else {
-        setHighlightedIndex((i) => (i - 1 + options.length) % options.length);
-      }
+      if (!open) setOpen(true);
+      else setHighlightedIndex((i) => (i - 1 + options.length) % options.length);
       return;
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (!open) {
-        setOpen(true);
-      } else {
+      if (!open) setOpen(true);
+      else {
         const picked = options[highlightedIndex];
         if (picked) commit(picked.value);
       }
@@ -146,31 +151,38 @@ export function ThemedSelect<T extends string>({
   const dotColor = (accent?: 'amber' | 'petrol') =>
     accent === 'petrol' ? 'var(--petrol-ink)' : 'var(--amber)';
 
+  const portalTarget = portalContainer ?? document.body;
+
   return (
     <>
       <button
         ref={triggerRef}
         type="button"
         role="combobox"
+        disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => !disabled && setOpen((prev) => !prev)}
         onKeyDown={handleKeyDown}
         className={`themed-select-trigger focus-ring ${className}`}
         data-open={open ? 'true' : 'false'}
       >
-        <span
-          className="themed-select-dot"
-          aria-hidden="true"
-          style={{ backgroundColor: dotColor(selectedOption?.accent) }}
-        />
-        <span>{selectedOption?.label ?? ''}</span>
+        {shouldShowDot && selectedOption && (
+          <span
+            className="themed-select-dot"
+            aria-hidden="true"
+            style={{ backgroundColor: dotColor(selectedOption.accent) }}
+          />
+        )}
+        <span className="min-w-0 flex-1 truncate text-left">
+          {selectedOption?.label ?? placeholder}
+        </span>
         <ChevronDown
           size={14}
           aria-hidden="true"
-          className={`themed-select-chevron ${open ? 'rotate-180' : ''}`}
+          className={`themed-select-chevron shrink-0 ${open ? 'rotate-180' : ''}`}
         />
       </button>
 
@@ -208,13 +220,15 @@ export function ThemedSelect<T extends string>({
                   data-highlighted={isHighlighted ? 'true' : 'false'}
                   data-accent={isPetrol ? 'petrol' : 'amber'}
                 >
-                  <span
-                    className="themed-select-dot shrink-0"
-                    aria-hidden="true"
-                    style={{ backgroundColor: dotColor(opt.accent) }}
-                  />
+                  {shouldShowDot && (
+                    <span
+                      className="themed-select-dot shrink-0"
+                      aria-hidden="true"
+                      style={{ backgroundColor: dotColor(opt.accent) }}
+                    />
+                  )}
                   <span className="min-w-0 flex-1 text-left">
-                    <span className="block text-xs font-semibold leading-tight">{opt.label}</span>
+                    <span className="block truncate text-xs font-semibold leading-tight">{opt.label}</span>
                     {opt.description && (
                       <span
                         className="mt-0.5 block text-[11px] leading-tight"
@@ -229,7 +243,7 @@ export function ThemedSelect<T extends string>({
               );
             })}
           </div>,
-          document.body,
+          portalTarget,
         )}
     </>
   );

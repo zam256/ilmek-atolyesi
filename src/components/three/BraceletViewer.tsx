@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Expand, Minus, Pause, Play, Plus, RotateCcw, X } from 'lucide-react';
 import { getProjectRepeatCount, getProjectSizing, useProjectStore } from '../../store/useProjectStore';
+import { ThemedSelect } from '../ui/ThemedSelect';
 import { loadViewer, modelFor, type SceneOptions, type Viewer } from './model';
 import './viewer.css';
 
@@ -55,9 +56,19 @@ export function BraceletViewer({onReady, busy=false}: {onReady?:(viewer:Viewer|n
   },[onReady,ready,viewer]);
 
   function select(key: 'fiber' | 'quality' | 'backdrop', label: string, choices: string[]) {
-    return <label>{label}<select value={options[key]} onChange={e => setOptions({ ...options, [key]: e.target.value })}>
-      {choices.map(name => <option key={name}>{name}</option>)}
-    </select></label>;
+    return (
+      <label className="b3-select-row">
+        <span>{label}</span>
+        <ThemedSelect
+          ariaLabel={label}
+          value={options[key]}
+          options={choices.map((name) => ({ value: name, label: name }))}
+          onChange={(next) => setOptions({ ...options, [key]: next })}
+          portalContainer={wide ? dialog.current : undefined}
+          className="b3-select"
+        />
+      </label>
+    );
   }
   return <dialog ref={dialog} className="b3" aria-label="3B bileklik" data-wide={wide}
     onKeyDown={event => { if (wide || busy) event.stopPropagation(); }}

@@ -111,7 +111,7 @@ export const WristCalculatorTab: React.FC = () => {
         setPreviewFullLength(false);
         showToast(
           'success',
-          `Tam boy proje oluşturuldu: ${saved.title} (${fullLengthPlan.targetRows} satır).`,
+          `Tam boy şablon stüdyoda açıldı (${fullLengthPlan.targetRows} satır). Projelerim’e eklemek için Kaydet’e basın.`,
         );
       }
     } catch (err) {

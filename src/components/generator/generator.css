@@ -13,7 +13,9 @@
 .gen button,.gen select,.gen form input { background:var(--elevated); color:var(--text); border:1px solid var(--border-strong); border-radius:8px; padding:7px 9px; cursor:pointer; }
 .gen button { display:flex; justify-content:center; align-items:center; gap:7px; font-weight:600; }
 .gen select { width:100%; min-width:0; }
-.gen label select { display:block; margin-top:4px; }
+.gen-select-field { display:flex; flex-direction:column; gap:4px; }
+.gen .gen-select { min-height:32px; font-size:12px; }
+.gen .gen-select-field > span { font-size:12px; color:var(--muted); }
 .gen button:hover:not(:disabled),.gen select:hover { border-color:var(--border-amber); filter:brightness(1.12); }
 .gen button:disabled { cursor:default; opacity:.5; }
 .gen button[aria-pressed=true] { background:var(--amber-surface); color:var(--amber-text); border-color:var(--border-amber); }

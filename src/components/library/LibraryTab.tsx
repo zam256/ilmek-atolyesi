@@ -147,7 +147,7 @@ export const LibraryTab: React.FC = () => {
       setIsBusy(true);
       try {
         const created = await createNewProject(type);
-        showToast('success', `"${created.title}" oluşturuldu ve stüdyoda açıldı.`);
+        showToast('success', `"${created.title}" taslak olarak açıldı. Kaydetmek için Kaydet’e basın.`);
       } catch (err) {
         showToast('error', err instanceof Error ? err.message : 'Yeni şablon oluşturulamadı.');
       } finally {
@@ -321,7 +321,7 @@ export const LibraryTab: React.FC = () => {
             Kayıtlı Projelerim
           </h2>
           <p className="text-xs text-[var(--muted)]">
-            Projeleriniz tarayıcınızda yerel IndexedDB üzerinde güvenle saklanır.
+            Kaydet butonuna bastığınız projeler bu cihazda güvenle saklanır.
           </p>
         </div>
         <span className="font-mono-num rounded-full bg-[var(--elevated)] border border-[var(--border)] px-3 py-1 text-[11px] font-medium text-[var(--muted)]">

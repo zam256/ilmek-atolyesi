@@ -35,9 +35,9 @@ export function KnotGuide() {
         aria-label="3B Düğüm Rehberi"
         title="3B Düğüm Rehberi"
         onClick={() => setOpen(true)}
-        className="focus-ring flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border-amber)] bg-[var(--amber-surface)] px-2 text-xs font-semibold hover:bg-[var(--elevated-hover)]"
+        className="flow-btn knot-guide-btn focus-ring"
       >
-        <BookOpen className="h-4 w-4 text-[var(--amber)]" />
+        <BookOpen className="h-4 w-4 text-[var(--amber-text)]" />
         <span className="hidden xl:inline">Rehber</span>
       </button>
       {open && (

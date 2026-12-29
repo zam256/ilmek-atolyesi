@@ -23,6 +23,7 @@ import {
   useProjectStore,
 } from '../../store/useProjectStore';
 import { CURATED_PALETTES, getSwatchLetter } from '../../data/palettes';
+import { ThemedSelect } from '../ui/ThemedSelect';
 import { buildNormalLoopClosure } from '../../core/normalBridge';
 import {
   analyzeNormalLoop,
@@ -563,32 +564,20 @@ export function RightInspector({ onClose }: { onClose: () => void }) {
           </div>
 
           {/* Preset selector */}
-          <select
+          <ThemedSelect
+            ariaLabel="Hazır renk paleti seç"
             value={selectedPresetId}
-            onChange={(e) => {
-              const id = e.target.value;
+            placeholder="Özel palet"
+            options={CURATED_PALETTES.map((preset) => ({
+              value: preset.id,
+              label: preset.name,
+            }))}
+            onChange={(id) => {
               applyPresetPalette(id);
               setEditingSwatchId(null);
             }}
-            aria-label="Hazır renk paleti seç"
-            className="focus-ring w-full cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs"
-            style={{
-              backgroundColor: 'var(--elevated)',
-              borderColor: 'var(--border)',
-              color: 'var(--text-bright)',
-            }}
-          >
-            <option value="" disabled>Özel palet</option>
-            {CURATED_PALETTES.map((preset) => (
-              <option
-                key={preset.id}
-                value={preset.id}
-                style={{ backgroundColor: 'var(--panel)', color: 'var(--text-bright)' }}
-              >
-                {preset.name}
-              </option>
-            ))}
-          </select>
+            className="w-full"
+          />
 
           {/* Swatch grid */}
           <div className="grid grid-cols-4 gap-1.5">
@@ -1275,29 +1264,16 @@ export function RightInspector({ onClose }: { onClose: () => void }) {
                   <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>
                     Zemin İpi
                   </span>
-                  <select
+                  <ThemedSelect
+                    ariaLabel="Zemin İpi"
                     value={project.alpha.baseColorId}
-                    onChange={(e) => setAlphaBaseColor(e.target.value)}
-                    className="focus-ring w-full cursor-pointer rounded-lg border px-2.5 py-1.5 text-xs"
-                    style={{
-                      backgroundColor: 'var(--panel)',
-                      borderColor: 'var(--border)',
-                      color: 'var(--text-bright)',
-                    }}
-                  >
-                    {project.palette.map((sw, idx) => (
-                      <option
-                        key={sw.id}
-                        value={sw.id}
-                        style={{
-                          backgroundColor: 'var(--panel)',
-                          color: 'var(--text-bright)',
-                        }}
-                      >
-                        {sw.label ?? getSwatchLetter(idx)} — {sw.name}
-                      </option>
-                    ))}
-                  </select>
+                    options={project.palette.map((sw, idx) => ({
+                      value: sw.id,
+                      label: `${sw.label ?? getSwatchLetter(idx)} — ${sw.name}`,
+                    }))}
+                    onChange={(id) => setAlphaBaseColor(id)}
+                    className="w-full"
+                  />
                 </label>
               </div>
 

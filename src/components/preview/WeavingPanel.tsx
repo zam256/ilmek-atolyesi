@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Box, Check, CheckCircle2, ChevronLeft, RotateCcw } from 'lucide-react';
+import { Box, Check, CheckCircle2, ChevronLeft, RotateCcw, Save } from 'lucide-react';
 import type {
   AlphaComputation, AlphaKnotCell, BraceletProject, NormalComputation, NormalKnotResult,
 } from '../../types/bracelet';
@@ -65,6 +65,8 @@ function readInitialDone(
 
 function WeavingSession({ sessionKey, rows, project, fullLength, repeatCount }: SessionProps) {
   const recordWeavingProgress = useProjectStore((s) => s.recordWeavingProgress);
+  const isSavedProject = useProjectStore((s) => s.projectsList.some((p) => p.id === project.id));
+  const saveNow = useProjectStore((s) => s.saveNow);
   const offsets = [0];
   for (const row of rows) offsets.push(offsets[offsets.length - 1] + row.length);
   const total = offsets[rows.length];
@@ -119,6 +121,18 @@ function WeavingSession({ sessionKey, rows, project, fullLength, repeatCount }: 
 
   function move(next: number) {
     setDone(next);
+    if (!isSavedProject) {
+      setSavedOnce(false);
+      setSaveFailed(false);
+      void recordWeavingProgress(sessionKey, {
+        done: next,
+        total,
+        fullLength,
+        repeatCount,
+        rowsLength: rows.length,
+      });
+      return;
+    }
     const localOk = writeLegacyWeaveDone(project.id, sessionKey, next);
     setSavedOnce(true);
     void recordWeavingProgress(sessionKey, {
@@ -246,7 +260,20 @@ function WeavingSession({ sessionKey, rows, project, fullLength, repeatCount }: 
             </>
           )}
         </div>
-        {saveFailed ? (
+        {!isSavedProject ? (
+          <div className="space-y-2 rounded-xl border border-[var(--border-amber)] bg-[var(--amber-surface)] p-3">
+            <p className="text-[11px] leading-snug text-[var(--text)]">
+              Bu şablon henüz kayıtlı değil. Kaldığın yerden devam etmek için projeyi kaydet.
+            </p>
+            <button
+              type="button"
+              onClick={() => void saveNow()}
+              className="focus-ring flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[var(--amber)] py-2 text-xs font-bold text-[var(--amber-ink)] hover:brightness-105"
+            >
+              <Save size={14} /> Projeyi kaydet
+            </button>
+          </div>
+        ) : saveFailed ? (
           <p role="alert" className="text-xs text-[var(--danger)]">İlerleme bu cihazda kaydedilemedi.</p>
         ) : savedOnce && done > 0 ? (
           <p className="text-[11px] text-[var(--petrol-ink)]">İlerleme otomatik kaydedildi</p>

@@ -1,17 +1,17 @@
 # Graph Report - bileklik-sablon  (2026-12-29)
 
 ## Corpus Check
-- 82 files · ~412,444 words
+- 82 files · ~412,901 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 1, .desktop 1)
 
 ## Summary
-- 4145 nodes · 8092 edges · 182 communities (111 shown, 71 thin omitted)
+- 4148 nodes · 8111 edges · 186 communities (107 shown, 79 thin omitted)
 - Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 373 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a67b5335`
+- Built from commit: `8adc6cc9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -23,7 +23,7 @@
 - with
 - normalBridge.ts
 - contracts.ts
-- package.json
+- dependencies
 - build
 - WeavingPanel.tsx
 - computeNormalPattern
@@ -32,7 +32,7 @@
 - compilerOptions
 - steps
 - normalEngine.ts
-- devDependencies
+- package.json
 - scripts
 - three.module.js
 - main.js
@@ -41,7 +41,7 @@
 - İlmek Atölyesi
 - desktop.d.ts
 - Vector2
-- .copy
+- StudioCanvas.tsx
 - Vector4
 - tsconfig.json
 - baslat.sh
@@ -76,7 +76,7 @@
 - Path
 - Audio
 - Loader
-- ExtrudeGeometry
+- Composite
 - Interpolant
 - PropertyBinding
 - Matrix3
@@ -97,19 +97,19 @@
 - BatchedMesh
 - WebGLUniforms
 - WebGLBindingStates
-- initGLContext
+- WebGLBufferRenderer
 - AnimationMixer
 - Line
 - Triangle
 - PerspectiveCamera
-- SkinnedMesh
+- .copy
 - InstancedMesh
 - WebXRController
 - EventDispatcher
 - canvasRenderer.ts
 - bracelet3d.js
 - WebGLShadowMap
-- linux
+- projects-and-select.cjs
 - ObjectLoader
 - clamp
 - ImageLoader
@@ -119,19 +119,19 @@
 - RenderTarget
 - VideoTexture
 - Line3
-- .toJSON
+- LOD
 - PropertyMixer
 - WebGLLights
 - updateSimulation
 - setupRenderTarget
-- warn
+- createElementNS
 - Curve
-- WebGLMaterials
+- generateUUID
 - ._updateDrawParameters
 - Skeleton
 - PositionalAudio
 - WebGLUniformsGroups
-- svgGenerator.ts
+- .setGeometryAt
 - WebGLEnvironments
 - PolyhedronGeometry
 - addShape
@@ -139,51 +139,60 @@
 - MeshPhysicalMaterial
 - .constructor
 - WebGLPrograms
-- Spherical
+- .parse
 - CurvePath
 - Frustum
 - getNormalizationScale
 - WebGLRenderList
 - WebGLShaderCache
 - OrbitController
+- FrustumArray
 - DataArrayTexture
 - ExternalTexture
 - .dispose
 - yarn-material.js
-- Int16BufferAttribute
+- Layers
 - CompressedArrayTexture
 - WebGLObjects
-- WebGLBackground
+- QuadraticBezierCurve
 - ShapeUtils
 - WebGLOutput
-- MeshPhongMaterial
+- Shape
 - TextureUtils
 - LineCurve
 - LineCurve3
+- UniformsGroup
 - WebGLClipping
 - WebGLGeometries
+- Raycaster
 - SplineCurve
+- .fromJSON
 - Cylindrical
 - GLBufferAttribute
 - Mesh
 - Points
+- CubeTexture
 - flatten
 - WebGLAttributes
 - EllipseCurve
 - Clock
 - CubicBezier
-- .copy
-- warnOnce
+- .toJSON
+- CubicBezierCurve
 - MaterialLoader
 - QuadraticBezier
+- DataTexture
 - WebGLProperties
-- AnimationLoader
-- cloneUniforms
+- .setHSL
+- destroyTexture
+- SRGBToLinear
 - WebGLIndexedBufferRenderer
 - DataUtils
 - Matrix2
 - AudioAnalyser
 - .constructor
+- WebGLCapabilities
+- repository
 - animate
 - probeAsync
 - Uniform
@@ -204,21 +213,21 @@
 10. `WebGLRenderer` - 52 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `chip()` --calls--> `getContrastArrowColor()`  [EXTRACTED]
-  src/components/export/PatternPdf.tsx → src/core/yarnShader.ts
-- `NormalLoopOptimizationResult` --references--> `NormalPatternData`  [EXTRACTED]
-  src/core/normalSolver.ts → src/types/bracelet.ts
 - `KnotOption` --references--> `NormalKnotType`  [EXTRACTED]
   src/core/normalSolver.ts → src/types/bracelet.ts
 - `ColorBuffer()` --calls--> `Vector4`  [EXTRACTED]
   public/dugum-rehberi/vendor/three.module.js → public/dugum-rehberi/vendor/three.core.js
 - `EvaluatedCandidate` --references--> `NormalKnotType`  [EXTRACTED]
   src/core/normalBridge.ts → src/types/bracelet.ts
+- `PatternProfile` --references--> `NormalKnotType`  [EXTRACTED]
+  src/core/normalBridge.ts → src/types/bracelet.ts
+- `RawCandidate` --references--> `NormalKnotType`  [EXTRACTED]
+  src/core/normalBridge.ts → src/types/bracelet.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (182 total, 71 thin omitted)
+## Communities (186 total, 79 thin omitted)
 
 ### Community 0 - "ColorPalettePicker.tsx"
 Cohesion: 0.23
@@ -226,11 +235,11 @@ Nodes (16): clamp(), ColorPalettePicker(), handleHexInput(), handleNameInput(), 
 
 ### Community 1 - "useProjectStore.ts"
 Cohesion: 0.05
-Nodes (78): generateAlphaSymmetryGrid(), captureCustomTemplateFromProject(), generateSymmetryKnots(), extractNormalTargetGrid(), changeColors(), clearLegacyWeaveKeysForProject(), cloneWeavingState(), estimateFallbackTotal() (+70 more)
+Nodes (72): generateAlphaSymmetryGrid(), captureCustomTemplateFromProject(), generateSymmetryKnots(), extractNormalTargetGrid(), changeColors(), clearLegacyWeaveKeysForProject(), cloneWeavingState(), clonePaletteSwatches() (+64 more)
 
 ### Community 2 - "App.tsx"
-Cohesion: 0.06
-Nodes (53): react-dom@^19.1.0, lucide-react, react, react-dom, zustand, App(), EditorHint(), isEditableTarget() (+45 more)
+Cohesion: 0.05
+Nodes (49): react, react-dom, App(), EditorHint(), isEditableTarget(), TAB_KEYS, WorkspaceOverlayDrawer(), motif() (+41 more)
 
 ### Community 3 - "three.core.js"
 Cohesion: 0.01
@@ -242,27 +251,27 @@ Nodes (37): runs-on, steps, strategy, CSC_IDENTITY_AUTO_DISCOVERY, artifact, cmd
 
 ### Community 5 - "normalBridge.ts"
 Cohesion: 0.06
-Nodes (78): ALL_KNOTS, applyKnotRow(), applySwapMask(), buildNormalLoopClosure(), buildPatternAwareNeutralRow(), buildPatternAwareNormalBridge(), addSchedule(), buildPatternProfile() (+70 more)
+Nodes (79): ALL_KNOTS, applyKnotRow(), applySwapMask(), buildNormalLoopClosure(), buildPatternAwareNeutralRow(), buildPatternAwareNormalBridge(), addSchedule(), buildPatternProfile() (+71 more)
 
 ### Community 6 - "contracts.ts"
-Cohesion: 0.05
-Nodes (61): RenderNormalDiagramAnimatedOptions, RenderRealisticBraceletAnimatedOptions, AlphaEngineContract, AlphaLayoutOptions, CalculateAlphaYarnFn, CalculateNormalYarnFn, CanvasRendererContract, ComputeAlphaPatternFn (+53 more)
+Cohesion: 0.04
+Nodes (75): zustand, WorkspaceOverlayDrawerProps, PrimaryWorkspaceId, ALPHA_TOOLS, Divider(), KnotGlyph(), LeftToolbar(), LeftToolbarProps (+67 more)
 
-### Community 7 - "package.json"
-Cohesion: 0.08
-Nodes (28): author, email, name, dependencies, dexie@^4.0.11, @fontsource/ibm-plex-sans@^6.0.1, @fontsource/jetbrains-mono@^6.0.1, @fontsource/space-grotesk@^6.0.1 (+20 more)
+### Community 7 - "dependencies"
+Cohesion: 0.13
+Nodes (15): dependencies, dexie@^4.0.11, @fontsource/ibm-plex-sans@^6.0.1, @fontsource/jetbrains-mono@^6.0.1, @fontsource/space-grotesk@^6.0.1, lucide-react@^0.511.0, react@^19.1.0, react-dom@^19.1.0 (+7 more)
 
 ### Community 8 - "build"
-Cohesion: 0.15
-Nodes (13): build, appId, artifactName, directories, files, nsis, productName, win (+5 more)
+Cohesion: 0.08
+Nodes (25): build, appId, artifactName, directories, files, linux, nsis, productName (+17 more)
 
 ### Community 9 - "WeavingPanel.tsx"
-Cohesion: 0.17
-Nodes (17): GuideDialog(), GuideDialogProps, KnotGuide(), readPreference(), arrows, knotNames, readInitialDone(), SessionProps (+9 more)
+Cohesion: 0.12
+Nodes (26): GuideDialog(), GuideDialogProps, KnotGuide(), readPreference(), arrows, knotNames, Props, readInitialDone() (+18 more)
 
 ### Community 10 - "computeNormalPattern"
-Cohesion: 0.14
-Nodes (24): ExportStudio(), save(), flags, formats, pdfThemes, exportPatternPdf(), ExportHighResPngFn, ExportResult (+16 more)
+Cohesion: 0.12
+Nodes (27): backgroundOptions, ExportStudio(), save(), flags, formats, lengthOptions, pdfThemes, scaleOptions (+19 more)
 
 ### Community 11 - "compilerOptions"
 Cohesion: 0.09
@@ -284,9 +293,9 @@ Nodes (16): runs-on, steps, jobs, check, name, on, pull_request, push (+8 more)
 Cohesion: 0.09
 Nodes (33): BUILTIN_ALPHA_TEMPLATES, BUILTIN_NORMAL_TEMPLATES, contrastText(), RightInspector(), TemplateMiniPreview(), names, Tool(), colorChoice() (+25 more)
 
-### Community 16 - "devDependencies"
-Cohesion: 0.14
-Nodes (14): devDependencies, electron-builder@^26.18.0, tailwindcss@^4.1.7, @types/node@^22.15.21, @types/react@^19.1.5, @types/react-dom@^19.1.5, typescript@^5.8.3, vite@^6.3.5 (+6 more)
+### Community 16 - "package.json"
+Cohesion: 0.08
+Nodes (29): author, email, name, description, desktopName, devDependencies, electron-builder@^26.18.0, tailwindcss@^4.1.7 (+21 more)
 
 ### Community 17 - "scripts"
 Cohesion: 0.17
@@ -294,15 +303,11 @@ Nodes (12): scripts, build, build:dir, build:electron, build:linux, build:win, d
 
 ### Community 18 - "three.module.js"
 Cohesion: 0.01
-Nodes (43): _cache, ColorManagement, Compatibility, DefaultLoadingManager, MathUtils, ReversedDepthFuncs, setConsoleFunction(), TOUCH (+35 more)
+Nodes (43): _cache, Compatibility, DefaultLoadingManager, MathUtils, ReversedDepthFuncs, setConsoleFunction(), TimestampQuery, TOUCH (+35 more)
 
 ### Community 19 - "main.js"
 Cohesion: 0.03
 Nodes (73): applyTheme(), arrowCone, arrowConeMat, arrowRibbonMat, barMesh, brassMat, btnGuides, btnLoop (+65 more)
-
-### Community 21 - "vite"
-Cohesion: 0.25
-Nodes (5): @tailwindcss/vite@^4.1.7, @vitejs/plugin-react@^4.5.0, @tailwindcss/vite, vite, @vitejs/plugin-react
 
 ### Community 22 - "İlmek Atölyesi"
 Cohesion: 0.33
@@ -312,25 +317,29 @@ Nodes (5): Desen araçları, Geliştirme ve Masaüstü Komutları, İlmek Atöly
 Cohesion: 0.40
 Nodes (4): DesktopSaveFilePayload, DesktopSaveFileResult, IlmekDesktopApi, Window
 
+### Community 25 - "StudioCanvas.tsx"
+Cohesion: 0.17
+Nodes (22): alphaHoverEquals(), CameraState, clamp(), drawStudioSeamBanner(), easeOutCubic(), evalPaintPulse(), evalPaintSpringScale(), findOriginAtEndCol() (+14 more)
+
 ### Community 30 - "patternGenerator.ts"
 Cohesion: 0.09
 Nodes (43): actions, batch(), GeneratorTab(), changeView(), choice(), generate(), lock(), open() (+35 more)
 
 ### Community 31 - "wristSizing.ts"
-Cohesion: 0.07
-Nodes (40): decimal(), MiniPattern(), Page, PageNumber(), patternDocument(), PrintOptions, printSheets(), chip() (+32 more)
+Cohesion: 0.08
+Nodes (37): lucide-react, ROLE_META, LivePreviewMode, LivePreviewPanel(), REPEAT_OPTIONS, syncCanvasDpr(), BraceletViewer(), defaults (+29 more)
 
 ### Community 32 - "PdfPatternDiagram.tsx"
-Cohesion: 0.17
-Nodes (18): alphaArrowD(), AlphaPdfDiagram(), AlphaPdfDiagramProps, buildSmoothPath(), getDiagramPalette(), getSwatchLabelMap(), KNOT_GLYPH, normalArrowD() (+10 more)
+Cohesion: 0.11
+Nodes (27): decimal(), MiniPattern(), Page, PageNumber(), patternDocument(), PrintOptions, printSheets(), chip() (+19 more)
 
 ### Community 33 - "PMREMGenerator"
-Cohesion: 0.11
-Nodes (13): CubeCamera, floorPowerOfTwo(), BackgroundBlurGenerator, createCubeMaterial(), createCubeRenderTarget(), CubeMapGenerator, _getBlurMaterial(), _getBlurMaterial$1() (+5 more)
+Cohesion: 0.05
+Nodes (41): cloneUniforms(), cloneUniformsGroups(), CubeCamera, floorPowerOfTwo(), getUnlitUniformColorSpace(), isThreeObject(), mergeUniforms(), RawShaderMaterial (+33 more)
 
 ### Community 34 - "error"
 Cohesion: 0.07
-Nodes (26): enhanceLogMessage(), error(), WebGLInfo(), update(), WebGLState(), ColorBuffer(), compressedTexImage2D(), compressedTexImage3D() (+18 more)
+Nodes (27): handleError(), enhanceLogMessage(), error(), WebGLInfo(), update(), WebGLState(), ColorBuffer(), compressedTexImage2D() (+19 more)
 
 ### Community 35 - "electron"
 Cohesion: 0.50
@@ -342,103 +351,87 @@ Nodes (13): AmbientLight, DirectionalLight, Fog, FogExp2, HemisphereLight, Light
 
 ### Community 38 - ".setAttribute"
 Cohesion: 0.07
-Nodes (13): arrayNeedsUint32(), buildPlane(), CapsuleGeometry, CircleGeometry, generateCap(), generateTorso(), EdgesGeometry, Float32BufferAttribute (+5 more)
+Nodes (15): arrayNeedsUint32(), buildPlane(), CapsuleGeometry, CircleGeometry, generateCap(), generateTorso(), EdgesGeometry, Float32BufferAttribute (+7 more)
 
 ### Community 39 - "Material"
 Cohesion: 0.07
-Nodes (9): Material, MeshDepthMaterial, MeshDistanceMaterial, MeshMatcapMaterial, MeshNormalMaterial, MeshToonMaterial, PointsMaterial, ShadowMaterial (+1 more)
+Nodes (11): LineDashedMaterial, Material, MeshBasicMaterial, MeshDepthMaterial, MeshDistanceMaterial, MeshMatcapMaterial, MeshNormalMaterial, MeshToonMaterial (+3 more)
 
 ### Community 40 - "Float32BufferAttribute"
-Cohesion: 0.08
-Nodes (11): AxesHelper, Box3Helper, BoxHelper, getBoneList(), GridHelper, LineBasicMaterial, LineDashedMaterial, LineSegments (+3 more)
-
-### Community 41 - "Ray"
 Cohesion: 0.07
-Nodes (5): ascSort(), intersect(), Layers, Ray, Raycaster
+Nodes (11): AxesHelper, Box3Helper, BoxHelper, DirectionalLightHelper, getBoneList(), GridHelper, LineBasicMaterial, LineSegments (+3 more)
 
 ### Community 46 - "earcutLinked"
 Cohesion: 0.11
 Nodes (33): area(), compareXYSlope(), createNode(), cureLocalIntersections(), earcut(), earcutLinked(), eliminateHole(), eliminateHoles() (+25 more)
 
 ### Community 48 - "BufferAttribute"
-Cohesion: 0.10
-Nodes (6): BufferAttribute, Int32BufferAttribute, Int8BufferAttribute, Uint16BufferAttribute, Uint8BufferAttribute, Uint8ClampedBufferAttribute
-
-### Community 49 - "Color"
-Cohesion: 0.06
-Nodes (8): Color, handleAlpha(), createColorManagement(), damp(), hue2rgb(), lerp(), LinearToSRGB(), SRGBToLinear()
+Cohesion: 0.08
+Nodes (9): BufferAttribute, Float16BufferAttribute, Int16BufferAttribute, Int32BufferAttribute, Int8BufferAttribute, Uint16BufferAttribute, Uint32BufferAttribute, Uint8BufferAttribute (+1 more)
 
 ### Community 50 - "photoPattern.ts"
-Cohesion: 0.11
-Nodes (27): clamp(), dmcColors, initialFrame, PhotoTab(), openFile(), Preview(), Range(), RangeProps (+19 more)
+Cohesion: 0.19
+Nodes (18): cluster(), convertPhoto(), diffuse(), distance(), KNOT_HEIGHT, Lab, labCurve(), linear() (+10 more)
 
 ### Community 51 - "KeyframeTrack"
 Cohesion: 0.09
 Nodes (9): BooleanKeyframeTrack, ColorKeyframeTrack, hasTangents(), KeyframeTrack, QuaternionKeyframeTrack, scaleTangentTimes(), shiftTangentTimes(), StringKeyframeTrack (+1 more)
 
 ### Community 52 - "Texture"
-Cohesion: 0.09
-Nodes (4): CanvasTexture, FramebufferTexture, Texture, TextureSource
+Cohesion: 0.10
+Nodes (4): CanvasTexture, Source, Texture, TextureSource
 
 ### Community 53 - "LightShadow"
 Cohesion: 0.08
 Nodes (5): DirectionalLightShadow, LightShadow, PointLightShadow, SpotLight, SpotLightShadow
 
 ### Community 54 - "Euler"
-Cohesion: 0.10
-Nodes (3): Euler, MeshLambertMaterial, Scene
+Cohesion: 0.11
+Nodes (4): Euler, MeshLambertMaterial, MeshPhongMaterial, Scene
 
 ### Community 55 - "WebGLTextures"
-Cohesion: 0.12
-Nodes (34): getByteLength(), getTextureTypeByteLength(), WebGLTextures(), deallocateRenderTarget(), deallocateTexture(), deleteTexture(), destroyRenderTarget(), destroyTexture() (+26 more)
+Cohesion: 0.15
+Nodes (27): getByteLength(), getTextureTypeByteLength(), WebGLTextures(), createCanvas(), deallocateTexture(), deleteTexture(), generateMipmap(), getDimensions() (+19 more)
 
 ### Community 56 - "AnimationClip"
 Cohesion: 0.08
 Nodes (12): AnimationClip, AnimationUtils, convertArray(), flattenJSON(), getKeyframeOrder(), getTrackTypeForValueTypeName(), isTypedArray(), makeClipAdditive() (+4 more)
 
 ### Community 57 - "WebXRManager"
-Cohesion: 0.10
+Cohesion: 0.08
 Nodes (5): WebGLAnimation(), WebXRManager, onInputSourcesChange(), onSessionEnd(), onSessionEvent()
 
-### Community 58 - "Path"
-Cohesion: 0.14
-Nodes (4): Path, ShapePath, getInteriorPoint(), pointInPolygon()
+### Community 59 - "Audio"
+Cohesion: 0.09
+Nodes (4): Audio, setQuaternionFromProperEuler(), warn(), allocateTextureUnit()
 
 ### Community 60 - "Loader"
 Cohesion: 0.08
-Nodes (5): AudioLoader, CompressedTextureLoader, DataTextureLoader, ImageBitmapLoader, Loader
-
-### Community 61 - "ExtrudeGeometry"
-Cohesion: 0.15
-Nodes (4): ExtrudeGeometry, ShapeGeometry, toJSON(), toJSON$1()
+Nodes (5): AnimationLoader, AudioLoader, CompressedTextureLoader, ImageBitmapLoader, Loader
 
 ### Community 62 - "Interpolant"
 Cohesion: 0.10
 Nodes (8): BezierInterpolant, cubicBezierSlope(), CubicInterpolant, DiscreteInterpolant, Interpolant, LinearInterpolant, QuaternionLinearInterpolant, solveBezierParameter()
 
-### Community 63 - "PropertyBinding"
-Cohesion: 0.06
-Nodes (3): AnimationObjectGroup, Composite, PropertyBinding
-
 ### Community 65 - "editor-flow.cjs"
-Cohesion: 0.08
-Nodes (27): { app }, assert, click(), { join }, { mkdtempSync }, { once }, { setTimeout: wait }, { tmpdir } (+19 more)
+Cohesion: 0.10
+Nodes (18): { app }, assert, click(), { join }, { mkdtempSync }, { once }, { setTimeout: wait }, { tmpdir } (+10 more)
 
 ### Community 66 - ".getAttribute"
-Cohesion: 0.13
-Nodes (5): CameraHelper, addLine(), addPoint(), copyAttributeData(), setPoint()
+Cohesion: 0.22
+Nodes (4): CameraHelper, addLine(), addPoint(), setPoint()
 
 ### Community 69 - ".constructor"
-Cohesion: 0.14
-Nodes (19): createCanvasElement(), getDFGLUT(), countLightProbeGrids(), deallocateMaterial(), getProgram(), getProgramVariant(), getUniformList(), markUniformsLightsNeedsUpdate() (+11 more)
+Cohesion: 0.15
+Nodes (18): getDFGLUT(), countLightProbeGrids(), deallocateMaterial(), getProgram(), getProgramVariant(), getUniformList(), markUniformsLightsNeedsUpdate(), materialNeedsLights() (+10 more)
 
 ### Community 70 - "Timer"
 Cohesion: 0.10
 Nodes (3): AudioContext, AudioListener, Timer
 
 ### Community 71 - "FileLoader"
-Cohesion: 0.13
-Nodes (6): handleError(), BufferGeometryLoader, FileLoader, readData(), HttpError, LoaderUtils
+Cohesion: 0.15
+Nodes (4): FileLoader, readData(), HttpError, LoaderUtils
 
 ### Community 72 - "WebGLProgram"
 Cohesion: 0.09
@@ -449,8 +442,8 @@ Cohesion: 0.22
 Nodes (3): ArrowHelper, ConeGeometry, CylinderGeometry
 
 ### Community 74 - "InterleavedBuffer"
-Cohesion: 0.11
-Nodes (4): generateUUID(), getArrayKey(), InstancedInterleavedBuffer, InterleavedBuffer
+Cohesion: 0.13
+Nodes (3): getArrayKey(), InstancedInterleavedBuffer, InterleavedBuffer
 
 ### Community 78 - "arraysEqual"
 Cohesion: 0.17
@@ -461,8 +454,8 @@ Cohesion: 0.13
 Nodes (17): CORE_RADIUS, extend(), forward, KNOT_META, KnotChoreographer, makeFrames(), hitch(), open (+9 more)
 
 ### Community 80 - "BatchedMesh"
-Cohesion: 0.10
-Nodes (5): ascIdSort(), BatchedMesh, copyArrayContents(), DataTexture, minHeapPush()
+Cohesion: 0.11
+Nodes (4): ascIdSort(), BatchedMesh, copyArrayContents(), minHeapPush()
 
 ### Community 81 - "WebGLUniforms"
 Cohesion: 0.10
@@ -472,57 +465,49 @@ Nodes (12): addUniform(), fetchAttributeLocations(), getPureArraySetter(), getSh
 Cohesion: 0.19
 Nodes (21): WebGLBindingStates(), bindVertexArrayObject(), createBindingState(), createVertexArrayObject(), deleteVertexArrayObject(), disableUnusedAttributes(), dispose(), enableAttribute() (+13 more)
 
-### Community 83 - "initGLContext"
-Cohesion: 0.15
-Nodes (4): WebGLBufferRenderer(), WebGLCapabilities(), initGLContext(), WebGLUtils()
-
 ### Community 85 - "Line"
-Cohesion: 0.13
-Nodes (4): checkIntersection(), DirectionalLightHelper, Line, PlaneHelper
+Cohesion: 0.22
+Nodes (3): checkIntersection(), Line, PlaneHelper
 
 ### Community 87 - "PerspectiveCamera"
 Cohesion: 0.16
 Nodes (3): ArrayCamera, PerspectiveCamera, StereoCamera
 
-### Community 91 - "EventDispatcher"
-Cohesion: 0.11
-Nodes (3): Controls, EventDispatcher, UniformsGroup
-
 ### Community 92 - "canvasRenderer.ts"
-Cohesion: 0.06
-Nodes (81): clamp(), formatKnotTypeLabel(), getAlphaSidePadding(), getIdleHoverCaption(), PatternPreviewTab(), REPEAT_OPTIONS, VIEW_MODES, LivePreviewMode (+73 more)
+Cohesion: 0.07
+Nodes (58): clamp(), formatKnotTypeLabel(), getAlphaSidePadding(), getIdleHoverCaption(), PatternPreviewTab(), REPEAT_OPTIONS, VIEW_MODES, AlphaWeftTabGeometry (+50 more)
 
 ### Community 93 - "bracelet3d.js"
 Cohesion: 0.20
 Nodes (13): background(), bracelet(), createViewer(), draw(), magnify(), reset(), resize(), spin() (+5 more)
 
 ### Community 94 - "WebGLShadowMap"
-Cohesion: 0.11
-Nodes (11): CubeDepthTexture, DepthTexture, RawShaderMaterial, ShaderMaterial, WebGLRenderTarget, WebGLCubeRenderTarget, WebGLShadowMap(), getDepthMaterial() (+3 more)
+Cohesion: 0.15
+Nodes (9): CubeDepthTexture, DepthTexture, WebGLRenderTarget, WebGLCubeRenderTarget, WebGLShadowMap(), getDepthMaterial(), onMaterialDispose(), renderObject() (+1 more)
 
-### Community 95 - "linux"
-Cohesion: 0.17
-Nodes (12): linux, entry, Comment, Name, StartupWMClass, category, desktop, executableName (+4 more)
-
-### Community 96 - "ObjectLoader"
-Cohesion: 0.23
-Nodes (5): ObjectLoader, deserializeImage(), loadImage(), deserializeImage(), parseConstant()
+### Community 95 - "projects-and-select.cjs"
+Cohesion: 0.20
+Nodes (9): { app }, assert, click(), { join }, { mkdtempSync }, { once }, { setTimeout: wait }, { tmpdir } (+1 more)
 
 ### Community 98 - "ImageLoader"
-Cohesion: 0.14
-Nodes (7): CubeTexture, CubeTextureLoader, ImageLoader, onImageError(), onImageLoad(), removeEventListeners(), TextureLoader
+Cohesion: 0.28
+Nodes (5): ImageLoader, onImageError(), onImageLoad(), removeEventListeners(), TextureLoader
 
 ### Community 100 - "ExtrudeGeometry"
-Cohesion: 0.11
-Nodes (8): BufferGeometry, convertBufferAttribute(), getArrayBuffer(), getInterleavedBuffer(), getTypedArray(), InstancedBufferGeometry, TorusKnotGeometry, WireframeGeometry
+Cohesion: 0.08
+Nodes (8): BufferGeometry, convertBufferAttribute(), ExtrudeGeometry, InstancedBufferGeometry, ShapeGeometry, toJSON(), toJSON$1(), TorusKnotGeometry
 
 ### Community 102 - "RenderTarget"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (4): Data3DTexture, RenderTarget, RenderTarget3D, WebGL3DRenderTarget
 
 ### Community 103 - "VideoTexture"
 Cohesion: 0.15
 Nodes (3): HTMLTexture, VideoFrameTexture, VideoTexture
+
+### Community 105 - "LOD"
+Cohesion: 0.07
+Nodes (3): LOD, Sprite, transformVertex()
 
 ### Community 107 - "WebGLLights"
 Cohesion: 0.13
@@ -533,44 +518,40 @@ Cohesion: 0.16
 Nodes (10): getActiveStep(), getKnotSteps(), getState(), renderStepPips(), setKnotType(), setProgress(), updateDynamicUI(), updateKnotInfoUI() (+2 more)
 
 ### Community 109 - "setupRenderTarget"
-Cohesion: 0.42
-Nodes (10): getInternalFormat(), getRenderTargetSamples(), rebindTextures(), setupDepthRenderbuffer(), setupDepthTexture(), setupFrameBufferTexture(), setupRenderBufferStorage(), setupRenderTarget() (+2 more)
+Cohesion: 0.36
+Nodes (11): getInternalFormat(), getRenderTargetSamples(), rebindTextures(), setTextureCube(), setupDepthRenderbuffer(), setupDepthTexture(), setupFrameBufferTexture(), setupRenderBufferStorage() (+3 more)
 
-### Community 110 - "warn"
-Cohesion: 0.18
-Nodes (7): createElementNS(), ImageUtils, serializeImage(), setQuaternionFromProperEuler(), warn(), allocateTextureUnit(), createCanvas()
-
-### Community 112 - "WebGLMaterials"
-Cohesion: 0.33
-Nodes (14): WebGLMaterials(), refreshMaterialUniforms(), refreshTransformUniform(), refreshUniformsCommon(), refreshUniformsDash(), refreshUniformsDistance(), refreshUniformsLine(), refreshUniformsMatcap() (+6 more)
+### Community 110 - "createElementNS"
+Cohesion: 0.40
+Nodes (4): createCanvasElement(), createElementNS(), ImageUtils, serializeImage()
 
 ### Community 117 - "WebGLUniformsGroups"
 Cohesion: 0.28
 Nodes (11): WebGLUniformsGroups(), createBuffer(), getUniformSize(), hasUniformChanged(), hasValueChanged(), onUniformsGroupsDispose(), prepareUniformsGroup(), update() (+3 more)
-
-### Community 118 - "svgGenerator.ts"
-Cohesion: 0.32
-Nodes (10): expandAlphaComputation(), alphaHorizontalArrowSvgPath(), buildLegendSvg(), buildSmoothSvgPath(), escapeXml(), expandNormalForSvg(), generatePatternSvg(), getSvgPaletteTokens() (+2 more)
 
 ### Community 119 - "WebGLEnvironments"
 Cohesion: 0.39
 Nodes (8): WebGLEnvironments(), get(), getCube(), getPMREM(), isCubeTextureComplete(), mapTextureMapping(), onCubemapDispose(), onPMREMDispose()
 
 ### Community 120 - "PolyhedronGeometry"
-Cohesion: 0.13
-Nodes (5): DodecahedronGeometry, IcosahedronGeometry, OctahedronGeometry, PolyhedronGeometry, TetrahedronGeometry
+Cohesion: 0.11
+Nodes (6): DodecahedronGeometry, HemisphereLightHelper, IcosahedronGeometry, OctahedronGeometry, PolyhedronGeometry, TetrahedronGeometry
 
 ### Community 121 - "addShape"
 Cohesion: 0.27
 Nodes (10): addShape(), addUV(), addVertex(), buildLidFaces(), buildSideFaces(), f3(), f4(), getBevelVec() (+2 more)
 
 ### Community 124 - ".constructor"
-Cohesion: 0.30
+Cohesion: 0.25
 Nodes (11): applyRadius(), azimuth(), correctSeam(), correctUV(), correctUVs(), generateUVs(), getVertexByIndex(), inclination() (+3 more)
 
 ### Community 125 - "WebGLPrograms"
 Cohesion: 0.21
 Nodes (8): isPackedRGFormat(), WebGLPrograms(), acquireProgram(), getChannel(), getParameters(), getProgramCacheKey(), getProgramCacheKeyBooleans(), getProgramCacheKeyParameters()
+
+### Community 126 - ".parse"
+Cohesion: 0.27
+Nodes (7): BufferGeometryLoader, getArrayBuffer(), getInterleavedBuffer(), getTypedArray(), deserializeImage(), loadImage(), deserializeImage()
 
 ### Community 129 - "getNormalizationScale"
 Cohesion: 0.33
@@ -581,7 +562,7 @@ Cohesion: 0.24
 Nodes (7): WebGLRenderList(), getNextRenderItem(), materialVariant(), push(), unshift(), WebGLRenderLists(), get()
 
 ### Community 134 - "DataArrayTexture"
-Cohesion: 0.20
+Cohesion: 0.22
 Nodes (4): DataArrayTexture, WebGLArrayRenderTarget, WebGLMorphtargets(), update()
 
 ### Community 135 - "ExternalTexture"
@@ -597,20 +578,20 @@ Cohesion: 0.28
 Nodes (8): applyColors(), getCurrentColors(), createStudioEnvironment(), createWoodMaterial(), createYarnMaterial(), createYarnTextures(), seededRand(), setYarnColor()
 
 ### Community 139 - "CompressedArrayTexture"
-Cohesion: 0.22
-Nodes (3): CompressedArrayTexture, CompressedCubeTexture, CompressedTexture
+Cohesion: 0.13
+Nodes (4): CompressedArrayTexture, CompressedCubeTexture, CompressedTexture, FramebufferTexture
 
 ### Community 140 - "WebGLObjects"
 Cohesion: 0.67
 Nodes (3): WebGLObjects(), onInstancedMeshDispose(), update()
 
-### Community 141 - "WebGLBackground"
-Cohesion: 0.36
-Nodes (8): getUnlitUniformColorSpace(), WebGLBackground(), addToRenderList(), getBackground(), getBlurred(), render(), setClear(), refreshFogUniforms()
-
 ### Community 142 - "ShapeUtils"
 Cohesion: 0.29
 Nodes (4): addContour(), Earcut, removeDupEndPts(), ShapeUtils
+
+### Community 144 - "Shape"
+Cohesion: 0.28
+Nodes (3): Shape, getInteriorPoint(), pointInPolygon()
 
 ### Community 145 - "TextureUtils"
 Cohesion: 0.25
@@ -620,9 +601,13 @@ Nodes (4): contain(), cover(), fill(), TextureUtils
 Cohesion: 0.39
 Nodes (7): WebGLGeometries(), destroyGeometry(), dispose(), get(), getWireframeAttribute(), onGeometryDispose(), updateWireframeAttribute()
 
+### Community 151 - "Raycaster"
+Cohesion: 0.32
+Nodes (3): ascSort(), intersect(), Raycaster
+
 ### Community 156 - "Mesh"
-Cohesion: 0.09
-Nodes (6): BoxGeometry, HemisphereLightHelper, Mesh, MeshBasicMaterial, PlaneGeometry, PointLightHelper
+Cohesion: 0.10
+Nodes (4): BoxGeometry, Mesh, PointLightHelper, SkinnedMesh
 
 ### Community 159 - "flatten"
 Cohesion: 0.29
@@ -636,21 +621,25 @@ Nodes (5): WebGLAttributes(), ascStartSort(), createBuffer(), update(), updateBu
 Cohesion: 0.33
 Nodes (5): CubicBezier(), CubicBezierP0(), CubicBezierP1(), CubicBezierP2(), CubicBezierP3()
 
-### Community 164 - ".copy"
-Cohesion: 0.07
-Nodes (5): CatmullRomCurve3, CubicBezierCurve, CubicBezierCurve3, QuadraticBezierCurve, QuadraticBezierCurve3
-
-### Community 165 - "warnOnce"
-Cohesion: 0.20
-Nodes (4): Float16BufferAttribute, Source, warnOnce(), WebGLExtensions()
-
 ### Community 167 - "QuadraticBezier"
 Cohesion: 0.40
 Nodes (4): QuadraticBezier(), QuadraticBezierP0(), QuadraticBezierP1(), QuadraticBezierP2()
 
-### Community 172 - "cloneUniforms"
+### Community 170 - ".setHSL"
+Cohesion: 0.33
+Nodes (3): damp(), hue2rgb(), lerp()
+
+### Community 171 - "destroyTexture"
+Cohesion: 0.38
+Nodes (7): deallocateRenderTarget(), destroyRenderTarget(), destroyTexture(), dispose(), onRenderTargetDispose(), onTextureDispose(), untrack()
+
+### Community 172 - "SRGBToLinear"
 Cohesion: 0.40
-Nodes (4): cloneUniforms(), cloneUniformsGroups(), isThreeObject(), mergeUniforms()
+Nodes (3): createColorManagement(), LinearToSRGB(), SRGBToLinear()
+
+### Community 173 - "WebGLIndexedBufferRenderer"
+Cohesion: 0.18
+Nodes (4): WebGLExtensions(), WebGLIndexedBufferRenderer(), initGLContext(), WebGLUtils()
 
 ### Community 174 - "DataUtils"
 Cohesion: 0.40
@@ -660,29 +649,33 @@ Nodes (3): DataUtils, fromHalfFloat(), toHalfFloat()
 Cohesion: 0.36
 Nodes (5): TubeGeometry, generateBufferData(), generateIndices(), generateSegment(), generateUVs()
 
+### Community 179 - "repository"
+Cohesion: 0.67
+Nodes (3): repository, type, url
+
 ### Community 180 - "animate"
 Cohesion: 0.67
 Nodes (3): animate(), setPlaying(), syncPlayButton()
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `RFC-3987`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1687 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **71 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1689 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **79 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Vector2` connect `Vector2` to `three.core.js`, `three.module.js`, `.copy`, `.setAttribute`, `Material`, `Texture`, `LightShadow`, `Euler`, `WebGLTextures`, `WebXRManager`, `Path`, `Matrix3`, `.getAttribute`, `Plane`, `WebGLShadowMap`, `clamp`, `WebGLLights`, `Curve`, `addShape`, `MeshPhysicalMaterial`, `.constructor`, `DataArrayTexture`, `MeshPhongMaterial`, `.copy`, `.constructor`, `checkGeometryIntersection`?**
-  _High betweenness centrality (0.030) - this node is a cross-community bridge._
+- **Why does `Quaternion` connect `Quaternion` to `three.core.js`, `three.module.js`, `Object3D`, `AnimationClip`?**
+  _High betweenness centrality (0.037) - this node is a cross-community bridge._
 - **What connects `RFC-3987` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `useProjectStore.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.047879616963064295 - nodes in this community are weakly interconnected._
-- **Why does `WebGLState()` connect `error` to `three.module.js`, `Vector4`, `initGLContext`?**
-  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+  _Cohesion score 0.05128205128205128 - nodes in this community are weakly interconnected._
+- **Why does `Vector3` connect `Vector3` to `three.core.js`, `three.module.js`, `.parseObject`, `.setAttribute`, `Box3`, `Object3D`, `Matrix3`, `.getAttribute`, `.constructor`, `Line`, `WebXRController`, `clamp`, `SphericalHarmonics3`, `WebGLLights`, `Curve`, `addShape`, `.constructor`, `.fromJSON`, `Points`, `.constructor`, `checkGeometryIntersection`?**
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Should `App.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.05541346973572037 - nodes in this community are weakly interconnected._
-- **Why does `AnimationAction` connect `AnimationAction` to `three.core.js`, `three.module.js`, `AnimationMixer`?**
+  _Cohesion score 0.05443371378402107 - nodes in this community are weakly interconnected._
+- **Why does `Vector2` connect `Vector2` to `three.core.js`, `three.module.js`, `.setAttribute`, `Material`, `Texture`, `LightShadow`, `Euler`, `WebGLTextures`, `WebXRManager`, `Path`, `Matrix3`, `.getAttribute`, `Plane`, `WebGLShadowMap`, `clamp`, `LOD`, `WebGLLights`, `Curve`, `addShape`, `MeshPhysicalMaterial`, `.constructor`, `DataArrayTexture`, `QuadraticBezierCurve`, `Shape`, `SplineCurve`, `CubicBezierCurve`, `.constructor`, `checkGeometryIntersection`?**
   _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **Should `three.core.js` be split into smaller, more focused modules?**
   _Cohesion score 0.0076045627376425855 - nodes in this community are weakly interconnected._

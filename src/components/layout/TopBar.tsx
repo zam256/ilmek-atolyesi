@@ -66,7 +66,9 @@ export function ProjectBar() {
   const go = useProjectStore(s => s.setActiveTab);
   const dirty = useProjectStore(s => s.isDirty);
   const status = useProjectStore(s => s.saveStatus);
+  const isSaved = useProjectStore(s => s.projectsList.some(p => p.id === s.project.id));
   const save = useProjectStore(s => s.saveNow);
+  const needsSave = !isSaved || dirty;
   const [draft,setDraft] = useState(title);
   useEffect(() => setDraft(title), [title]);
   const canUndo = useStore(useProjectStore.temporal, s => !!s.pastStates.length);
@@ -89,7 +91,13 @@ export function ProjectBar() {
     />
     <button title="Geri al (Ctrl+Z)" disabled={!canUndo} onClick={() => useProjectStore.temporal.getState().undo()}><Undo2/></button>
     <button title="Yinele (Ctrl+Y)" disabled={!canRedo} onClick={() => useProjectStore.temporal.getState().redo()}><Redo2/></button>
-    <button title="Şimdi kaydet" onClick={() => void save()}><Save/>{status === 'error' ? 'Kayıt hatası' : status === 'saving' ? 'Kaydediliyor' : dirty ? 'Kaydet' : 'Kaydedildi'}</button>
+    <button
+      title="Şimdi kaydet"
+      className={status === 'error' ? 'save-btn is-error' : needsSave ? 'save-btn is-unsaved' : 'save-btn is-saved'}
+      onClick={() => void save()}
+    >
+      <Save/>{status === 'error' ? 'Kayıt hatası' : status === 'saving' ? 'Kaydediliyor' : needsSave ? 'Kaydet' : 'Kaydedildi'}
+    </button>
     <button className="ml-auto" onClick={() => go('sizing')}><Ruler/>Bilek ve kesim</button>
   </div>;
 }

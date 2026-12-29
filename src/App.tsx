@@ -248,36 +248,12 @@ export function App(): React.ReactElement {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  // Ensure thumbnail generator stays registered and hydrate Dexie database
+  // Ensure thumbnail generator stays registered and hydrate Dexie database.
+  // Projects are saved strictly when the user clicks Kaydet.
   useEffect(() => {
     registerThumbnailGenerator(generateThumbnailDataUrl);
     void initialize();
   }, [initialize]);
-
-  useEffect(() => {
-    let closing = false;
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      const state = useProjectStore.getState();
-      if (!state.isDirty) return;
-      event.preventDefault();
-      event.returnValue = true;
-      if (!window.ilmekDesktop?.isDesktop || closing) return;
-      closing = true;
-      void state.saveNow().then(() => {
-        closing = false;
-        const latest = useProjectStore.getState();
-        if (!latest.isDirty) {
-          window.close();
-        } else if (latest.saveStatus === 'error' &&
-          window.confirm('Kayıt başarısız. Son değişiklikleri kaybetmeyi kabul edip çıkmak istiyor musunuz?')) {
-          window.removeEventListener('beforeunload', beforeUnload);
-          window.close();
-        }
-      });
-    };
-    window.addEventListener('beforeunload', beforeUnload);
-    return () => window.removeEventListener('beforeunload', beforeUnload);
-  }, []);
 
   // Global keyboard shortcuts (Undo/Redo + 1-4 navigation + Esc to close overlay)
   useEffect(() => {
@@ -408,7 +384,7 @@ export function App(): React.ReactElement {
       {!isOverlayOpen && (currentWorkspace === 'home' || currentWorkspace === 'studio') &&
         <footer className="flow-tip"><Lightbulb size={19}/>
           {currentWorkspace === 'home'
-            ? 'Hazır desenler yeni proje olarak açılır. Kayıtlı projelerin ve canlı örme ilerlemen otomatik saklanır.'
+            ? 'Açtığın şablonlar Kaydet’e basana kadar Projelerim’e eklenmez. Kayıtlı projelerde canlı örme ilerlemen otomatik saklanır.'
             : <EditorHint />}
         </footer>}
     </div>

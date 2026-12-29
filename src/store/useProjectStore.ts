@@ -65,7 +65,6 @@ const THEME_STORAGE_KEY = 'ilmek-atolyesi:theme';
 const SEAMLESS_PREVIEW_STORAGE_KEY = 'ilmek-seamless-preview';
 const HIDDEN_BUILTINS_STORAGE_KEY = 'ilmek-hidden-builtin-presets';
 const LAST_PROJECT_STORAGE_KEY = 'ilmek-atolyesi:last-project-id';
-const AUTOSAVE_DELAY_MS = 650;
 const EMPTY_MISMATCHES: NormalPixelMismatch[] = [];
 
 function readLastProjectId(): string | null {
@@ -150,7 +149,6 @@ function persistSeamlessPreview(enabled: boolean): void {
 type ThumbnailGenerator = (project: BraceletProject, size?: number) => string;
 
 let registeredThumbnailGenerator: ThumbnailGenerator | null = null;
-let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Allows App.tsx (Stage 3) to register canvas thumbnail generation without creating
@@ -605,7 +603,6 @@ export const useProjectStore = create<ProjectStoreState>()(
 
         loadProject: async (id) => {
           try {
-            await flushChanges();
             const projects = await listProjects();
             const found = projects.find((p) => p.id === id);
             if (!found) {
@@ -664,36 +661,40 @@ export const useProjectStore = create<ProjectStoreState>()(
             lastFullLength: entry.fullLength,
           };
 
-          const wasDirty = get().isDirty;
+          const isSaved = get().projectsList.some((p) => p.id === current.id);
           const updatedProject: BraceletProject = {
             ...current,
             weaving: nextWeaving,
             updatedAt: now,
           };
-          const nextList = get()
-            .projectsList.map((p) =>
-              p.id === current.id ? { ...p, weaving: cloneWeavingState(nextWeaving), updatedAt: now } : p,
-            )
-            .sort((a, b) => b.updatedAt - a.updatedAt);
+          const nextList = isSaved
+            ? get()
+                .projectsList.map((p) =>
+                  p.id === current.id ? { ...p, weaving: cloneWeavingState(nextWeaving), updatedAt: now } : p,
+                )
+                .sort((a, b) => b.updatedAt - a.updatedAt)
+            : get().projectsList;
 
-          persistLastProjectId(current.id);
+          if (isSaved) {
+            persistLastProjectId(current.id);
+          }
 
           const temporal = useProjectStore.temporal.getState();
           temporal.pause();
           try {
             set({
               project: updatedProject,
-              projectsList: nextList,
+              ...(isSaved ? { projectsList: nextList } : {}),
             });
           } finally {
             temporal.resume();
           }
 
+          if (!isSaved) {
+            return true;
+          }
+
           try {
-            if (wasDirty) {
-              await get().saveNow();
-              return get().saveStatus !== 'error';
-            }
             await dbUpdateProjectWeaving(current.id, nextWeaving, now);
             return true;
           } catch {
@@ -702,7 +703,6 @@ export const useProjectStore = create<ProjectStoreState>()(
         },
 
         createNewProject: async (patternType, title, design) => {
-          await flushChanges();
           const presetPalette = getPaletteById('kehribar-petrol');
           const palette = design?.palette ?? (presetPalette
             ? clonePaletteSwatches(presetPalette)
@@ -722,27 +722,23 @@ export const useProjectStore = create<ProjectStoreState>()(
             normal: patternType === 'normal' ? design?.normal ?? buildDefaultNormal(palette) : undefined,
           };
           newProj.thumbnailDataUrl = buildThumbnailSafe(newProj);
-          const saved = await dbSaveProject(newProj);
-          const list = await listProjects();
-          persistLastProjectId(saved.id);
+          // Open as an in-memory draft; only add to Projelerim when the user clicks Kaydet.
           set({
-            project: cloneProject(saved),
-            projectsList: list,
+            project: cloneProject(newProj),
             ...editorDefaults,
-            activeColorId: pickInitialColorId(saved),
+            activeColorId: pickInitialColorId(newProj),
             normalTargetDraft: null,
             normalMismatches: [],
-            isDirty: false,
+            isDirty: true,
             saveStatus: 'saved',
             activeTab: 'studio',
             errorMessage: null,
           });
           clearUndoHistory();
-          return saved;
+          return newProj;
         },
 
         duplicateProjectById: async (id) => {
-          if (id === get().project.id) await flushChanges();
           const copy = await dbDuplicateProject(id);
           if (!copy) return undefined;
           const list = await listProjects();
@@ -751,7 +747,6 @@ export const useProjectStore = create<ProjectStoreState>()(
         },
 
         deleteProjectById: async (id) => {
-          if (id === get().project.id) await flushChanges();
           clearLegacyWeaveKeysForProject(id);
           await dbDeleteProject(id);
           const list = await listProjects();
@@ -819,10 +814,6 @@ export const useProjectStore = create<ProjectStoreState>()(
 
 
         saveNow: async () => {
-          if (autoSaveTimer) {
-            clearTimeout(autoSaveTimer);
-            autoSaveTimer = null;
-          }
           set({ saveStatus: 'saving' });
           try {
             const current = get().project;
@@ -832,20 +823,20 @@ export const useProjectStore = create<ProjectStoreState>()(
             };
             const saved = await dbSaveProject(withThumb);
             const list = await listProjects();
-            // Keep active project synced with thumbnail without pushing an undo snapshot.
+            persistLastProjectId(saved.id);
             const latestProject = get().project;
             if (latestProject.id === saved.id) {
               set({
                 projectsList: list,
                 isDirty: latestProject !== current,
-                saveStatus: latestProject !== current ? 'saving' : 'saved',
+                saveStatus: 'saved',
                 errorMessage: null,
               });
             } else {
               set({ projectsList: list });
             }
           } catch (err) {
-            const message = err instanceof Error ? err.message : 'Otomatik kayıt başarısız.';
+            const message = err instanceof Error ? err.message : 'Kayıt başarısız.';
             set({ saveStatus: 'error', errorMessage: message });
           }
         },
@@ -875,7 +866,6 @@ export const useProjectStore = create<ProjectStoreState>()(
         },
 
         createFullLengthProject: async () => {
-          await flushChanges();
           const current = get().project;
           const sizing = getProjectSizing(current);
           const plan = calculateFullLengthBraceletPlan(current, sizing);
@@ -894,22 +884,19 @@ export const useProjectStore = create<ProjectStoreState>()(
             },
           };
           fullCopy.thumbnailDataUrl = buildThumbnailSafe(fullCopy);
-          const saved = await dbSaveProject(fullCopy);
-          const list = await listProjects();
-          persistLastProjectId(saved.id);
+          // Open as an unsaved draft; only persist when the user clicks Kaydet.
           set({
-            project: cloneProject(saved),
-            projectsList: list,
+            project: cloneProject(fullCopy),
             ...editorDefaults,
-            activeColorId: pickInitialColorId(saved),
+            activeColorId: pickInitialColorId(fullCopy),
             normalTargetDraft: null,
             normalMismatches: EMPTY_MISMATCHES,
-            isDirty: false,
+            isDirty: true,
             saveStatus: 'saved',
             errorMessage: null,
           });
           clearUndoHistory();
-          return saved;
+          return fullCopy;
         },
 
         setPatternType: (patternType) => {
@@ -1622,22 +1609,20 @@ export const useProjectStore = create<ProjectStoreState>()(
 
 export type TemporalProjectState = ReturnType<typeof useProjectStore.temporal.getState>;
 
-// History restores bypass updateProject. Observe edits and undo/redo together.
-// Loading or replacing a project also supplies a fresh library snapshot.
+// Observe edits and undo/redo only to mark dirty state and validate active swatch.
+// Saving projects is strictly manual via saveNow().
 useProjectStore.subscribe((state, previous) => {
   if (state.project === previous.project) return;
-  if (autoSaveTimer) clearTimeout(autoSaveTimer);
-  autoSaveTimer = null;
   if (state.project.id !== previous.project.id || state.projectsList !== previous.projectsList) return;
 
   const validColor = state.project.palette.some((color) => color.id === state.activeColorId);
+  const nextActiveColorId = validColor ? state.activeColorId : pickInitialColorId(state.project);
+  if (state.isDirty && state.saveStatus === 'saved' && nextActiveColorId === state.activeColorId) {
+    return;
+  }
   useProjectStore.setState({
     isDirty: true,
-    saveStatus: 'saving',
-    activeColorId: validColor ? state.activeColorId : pickInitialColorId(state.project),
+    saveStatus: 'saved',
+    activeColorId: nextActiveColorId,
   });
-  autoSaveTimer = setTimeout(() => {
-    autoSaveTimer = null;
-    void useProjectStore.getState().saveNow();
-  }, AUTOSAVE_DELAY_MS);
 });

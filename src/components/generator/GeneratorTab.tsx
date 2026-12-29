@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Heart, Lock, LockOpen, Sparkles, Blend, Check } from 'lucide-react';
 import { useProjectStore } from '../../store/useProjectStore';
+import { ThemedSelect } from '../ui/ThemedSelect';
 import { renderRealisticBracelet } from '../../core/canvasRenderer';
 import {
   createRecipe, decodeRecipe, defaults, difficulties, encodeRecipe, families, generatePattern,
@@ -128,9 +129,18 @@ export function GeneratorTab() {
     finally { setSaving(false); }
   }
   function choice(field: 'family' | 'difficulty' | 'symmetry' | 'harmony', label: string, options: readonly string[]) {
-    return <label>{label}<select value={s[field]} onChange={e => update({ [field]: e.target.value })}>
-      {options.map(option => <option key={option}>{option}</option>)}
-    </select></label>;
+    return (
+      <label className="gen-select-field">
+        <span>{label}</span>
+        <ThemedSelect
+          ariaLabel={label}
+          value={s[field]}
+          options={options.map((option) => ({ value: option, label: option }))}
+          onChange={(next) => update({ [field]: next })}
+          className="gen-select w-full"
+        />
+      </label>
+    );
   }
   function slider(field: 'size' | 'complexity' | 'density' | 'count' | 'width' | 'rows', label: string, min: number, max: number, step = 1) {
     return <label><output>{s[field]}</output>{label}
@@ -208,9 +218,14 @@ export function GeneratorTab() {
                 {r.colors.map((color,i) => <span key={i} style={{ background: color }} title={color + ' · Paleti kilitle'}/>)}
               </button>
               <div className="gen-pair">
-                <select aria-label="Deseni çeşitlendir" value="" onChange={e => variants(code, e.target.value as Variation)}>
-                  <option value="" disabled>Çeşitlendir</option>{actions.map(a => <option key={a}>{a}</option>)}
-                </select>
+                <ThemedSelect
+                  ariaLabel="Deseni çeşitlendir"
+                  value=""
+                  placeholder="Çeşitlendir"
+                  options={actions.map((a) => ({ value: a, label: a }))}
+                  onChange={(next) => variants(code, next as Variation)}
+                  className="gen-select w-full"
+                />
                 <button className="gen-open" disabled={saving} onClick={() => open(code)}>Stüdyoda aç</button>
               </div>
             </>}

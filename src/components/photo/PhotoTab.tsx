@@ -4,6 +4,7 @@ import { renderRealisticBracelet } from '../../core/canvasRenderer';
 import { convertPhoto, KNOT_HEIGHT, modes, removeBackdrop } from '../../core/photoPattern';
 import { CURATED_PALETTES } from '../../data/palettes';
 import { useProjectStore } from '../../store/useProjectStore';
+import { ThemedSelect } from '../ui/ThemedSelect';
 import './photo.css';
 
 const dmcColors = [...new Map(CURATED_PALETTES.flatMap(p => p.swatches)
@@ -234,12 +235,18 @@ export function PhotoTab() {
             <label><input type="checkbox" checked={manualRows === null}
               onChange={e => setManualRows(e.target.checked ? null : rows)} /> Sıra sayısını görsele uydur</label>
             <h3>Renk eşleştirme</h3>
-            <select aria-label="Renk kaynağı" value={paletteId} onChange={e => { setPaletteId(e.target.value); setBase(''); }}>
-              <option value="auto">Fotoğraftan renk çıkar</option>
-              <option value="project">Açık proje · {project.title}</option>
-              <option value="dmc">Atölyedeki DMC renkleri</option>
-              {CURATED_PALETTES.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            <ThemedSelect
+              ariaLabel="Renk kaynağı"
+              value={paletteId}
+              options={[
+                { value: 'auto', label: 'Fotoğraftan renk çıkar' },
+                { value: 'project', label: `Açık proje · ${project.title}` },
+                { value: 'dmc', label: 'Atölyedeki DMC renkleri' },
+                ...CURATED_PALETTES.map((p) => ({ value: p.id, label: p.name })),
+              ]}
+              onChange={(next) => { setPaletteId(next); setBase(''); }}
+              className="photo-select w-full"
+            />
             <Range label="En fazla renk" min={Math.min(2, maxColors)} max={maxColors}
               value={Math.min(count, maxColors)} change={setCount} />
             <label><input type="checkbox" checked={dither} onChange={e => setDither(e.target.checked)} /> Noktalı gölgeleme (dithering)</label>

@@ -258,7 +258,8 @@
   background-color: var(--scroll-thumb-hover);
 }
 
-/* Studio range input styling */
+/* Warm theme range input styling across all views */
+input[type="range"],
 input[type="range"].studio-range {
   -webkit-appearance: none;
   appearance: none;
@@ -269,6 +270,7 @@ input[type="range"].studio-range {
   outline: none;
 }
 
+input[type="range"]::-webkit-slider-thumb,
 input[type="range"].studio-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
@@ -282,11 +284,13 @@ input[type="range"].studio-range::-webkit-slider-thumb {
   transition: transform 120ms ease, background-color 120ms ease;
 }
 
+input[type="range"]::-webkit-slider-thumb:hover,
 input[type="range"].studio-range::-webkit-slider-thumb:hover {
   transform: scale(1.12);
   background: var(--amber-hover);
 }
 
+input[type="range"]::-moz-range-thumb,
 input[type="range"].studio-range::-moz-range-thumb {
   width: 16px;
   height: 16px;

@@ -42,9 +42,9 @@
     "semantic_hash": ""
   },
   "src/components/export/ExportStudio.tsx": {
-    "mtime": 1798537029.804037,
-    "seen": 1798539774.430977,
-    "ast_hash": "89c1d778749c7ad78b537a1c66623b32",
+    "mtime": 1798540472.9597614,
+    "seen": 1798540515.5266051,
+    "ast_hash": "157d11d23f39abd2510e65cf02136b2a",
     "semantic_hash": ""
   },
   "src/components/layout/TopBar.tsx": {
@@ -336,9 +336,9 @@
     "semantic_hash": ""
   },
   "src/components/export/PatternPdf.tsx": {
-    "mtime": 1798537029.7994232,
-    "seen": 1798539774.430978,
-    "ast_hash": "0dc0023fa1654a1a191bbae908b83cfb",
+    "mtime": 1798540472.7387643,
+    "seen": 1798540515.526606,
+    "ast_hash": "7065b5fa33e27583c1739956fdee5225",
     "semantic_hash": ""
   },
   "src/components/export/export.css": {
@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   "src/components/export/patternPdf.css": {
-    "mtime": 1798537029.799551,
-    "seen": 1798539774.4309797,
-    "ast_hash": "729172c2a47c201e1acce932fa5e3bb6",
+    "mtime": 1798540472.849763,
+    "seen": 1798540515.5266097,
+    "ast_hash": "1794731bf5132abd477d7cec653cc24e",
     "semantic_hash": ""
   },
   "src/components/generator/GeneratorTab.tsx": {
@@ -495,6 +495,18 @@
     "mtime": 1798490244.0178027,
     "seen": 1798539774.4310336,
     "ast_hash": "3d3d72ef3236c51a2bde19c460e41f83",
+    "semantic_hash": ""
+  },
+  "src/components/export/PdfPatternDiagram.tsx": {
+    "mtime": 1798540472.6227658,
+    "seen": 1798540515.526607,
+    "ast_hash": "02719690873576f67ac015b42b101b4c",
+    "semantic_hash": ""
+  },
+  "tests/pdf-export.cjs": {
+    "mtime": 1798540491.1905363,
+    "seen": 1798540515.5266664,
+    "ast_hash": "98b49ecba51a672089caae9c0025bb64",
     "semantic_hash": ""
   },
   "package-lock.json": {

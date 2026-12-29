@@ -22,36 +22,201 @@
 
 .pdf-sheet {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 210mm;
   height: 296mm;
-  padding: 12mm 13mm;
+  padding: 11mm 12mm;
   background: white;
+  box-sizing: border-box;
+  overflow: hidden;
   break-after: page;
 }
 
 .pdf-sheet:last-child { break-after: auto; }
-.pdf-sheet header { height: 33mm; border-bottom: 0.6mm solid var(--pdf-accent); }
-.pdf-sheet header div, .pdf-sheet footer, .pdf-subhead {
+
+.pdf-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5mm;
+  padding-bottom: 3mm;
+  border-bottom: 0.6mm solid var(--pdf-accent);
+}
+
+.pdf-header-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.pdf-header-top,
+.pdf-sheet footer,
+.pdf-subhead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4mm;
   color: var(--pdf-accent);
 }
-.pdf-sheet header b { letter-spacing: .12em; }
-.pdf-sheet h1 { margin: 3mm 0 1mm; max-height: 14mm; overflow: hidden; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
-.pdf-sheet h2 { font-size: 14pt; font-weight: 700; }
-.pdf-sheet footer {
-  position: absolute;
-  bottom: 11mm;
-  left: 13mm;
-  right: 13mm;
-  padding-top: 3mm;
-  border-top: .25mm solid #aaa;
-  font-size: 9pt;
+
+.pdf-header-top {
+  font-size: 8.5pt;
 }
-.pdf-sheet footer b { flex-shrink: 0; }
-.pdf-subhead { height: 18mm; }
+
+.pdf-header-top b {
+  letter-spacing: .12em;
+}
+
+.pdf-sheet h1 {
+  margin: 2mm 0 1mm;
+  max-height: 13mm;
+  overflow: hidden;
+  font-size: 16pt;
+  font-weight: 700;
+  line-height: 1.12;
+  color: #171717;
+  overflow-wrap: anywhere;
+}
+
+.pdf-header-main p {
+  font-size: 8.5pt;
+  color: #555;
+  margin: 0;
+}
+
+.pdf-header-thumb {
+  flex: none;
+  width: 44mm;
+  height: 16mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5mm 2mm;
+  border: .25mm solid #d8d2c7;
+  border-radius: 1.5mm;
+  background: #faf8f3;
+}
+
+.pdf-header-thumb svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pdf-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 2mm 0;
+}
+
+.pdf-diagram-sheet {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5mm;
+}
+
+.pdf-subhead {
+  flex: none;
+  padding: 2.5mm 0 2mm;
+}
+
+.pdf-subhead-compact {
+  padding: 1.5mm 0 1mm;
+  align-items: flex-end;
+}
+
+.pdf-subhead-compact h2 {
+  font-size: 12.5pt;
+  margin: 0;
+  line-height: 1.15;
+}
+
+.pdf-hint {
+  margin: 0.6mm 0 0;
+  font-size: 8pt;
+  color: #555;
+}
+
+.pdf-sheet h2 {
+  font-size: 13.5pt;
+  font-weight: 700;
+}
+
+.pdf-legend {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.8mm 2.8mm;
+  padding: 2mm 2.5mm;
+  border: .25mm solid #d8d2c7;
+  border-radius: 1.5mm;
+  background: #faf8f3;
+}
+
+.pdf-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.4mm;
+  font-size: 8pt;
+  color: #222;
+}
+
+.pdf-legend-item .pdf-chip {
+  width: 5.5mm;
+  height: 5.5mm;
+  max-width: none;
+  border-radius: 999px;
+  font-size: 7.5pt;
+}
+
+.pdf-legend-name {
+  font-weight: 600;
+}
+
+.pdf-legend-item small {
+  color: #666;
+  font-size: 7pt;
+}
+
+.pdf-legend-m {
+  font-family: "JetBrains Mono", monospace;
+}
+
+.pdf-diagram-box {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+  padding: 1mm 0;
+}
+
+.pdf-diagram-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.pdf-sheet footer {
+  flex: none;
+  margin-top: auto;
+  padding-top: 2.5mm;
+  border-top: .25mm solid #bbb;
+  font-size: 8.5pt;
+}
+
+.pdf-sheet footer b {
+  flex-shrink: 0;
+}
+
 .pdf-line {
   display: grid;
   grid-template-columns: 10mm 1fr 32mm 29mm 21mm 19mm;
@@ -60,9 +225,26 @@
   gap: 2mm;
   border-bottom: .2mm solid #ccc;
 }
-.pdf-line > *, .pdf-sheet footer span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pdf-line > :nth-last-child(-n+2) { justify-self: end; }
-.pdf-box { display: block; width: 4mm; height: 4mm; border: .3mm solid #555; border-radius: .7mm; }
+
+.pdf-line > *,
+.pdf-sheet footer span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-line > :nth-last-child(-n+2) {
+  justify-self: end;
+}
+
+.pdf-box {
+  display: block;
+  width: 4mm;
+  height: 4mm;
+  border: .3mm solid #555;
+  border-radius: .7mm;
+}
+
 .pdf-chip {
   display: inline-flex;
   align-items: center;
@@ -75,32 +257,39 @@
   border-radius: 1mm;
   font-size: 9pt;
 }
-.pdf-list p { margin-top: 3mm; font-size: 9pt; }
-.pdf-chart p { margin-bottom: 2mm; }
-.pdf-row {
-  display: grid;
-  grid-template-columns: 12mm 1fr 9mm;
-  align-items: center;
-  gap: 1mm;
-  white-space: nowrap;
-  text-align: center;
+
+.pdf-list p {
+  margin-top: 3mm;
+  font-size: 9pt;
 }
-.pdf-row > i { justify-self: center; }
-.pdf-start { height: 14mm; font-size: 8pt; color: var(--pdf-accent); }
-.pdf-cells { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.pdf-cells > span { min-width: 0; padding: 0 .25mm; }
-.pdf-start .pdf-chip { display: flex; margin: .6mm auto 0; height: 5mm; }
-.pdf-start + .pdf-row { border-top: .25mm solid #bbb; }
 
-.pdf-row > strong { font-size: 9pt; }
-.pdf-wide .pdf-cells > span { padding: 0 .08mm; font-size: 6.5pt; }
-.pdf-wide .pdf-chip { font-size: 7pt; border-radius: .45mm; letter-spacing: -.05em; }
-.pdf-chart .pdf-chip:has(small) { flex-direction: column; gap: 0; line-height: 1; }
-.pdf-chart .pdf-chip small { font-size: 7pt; }
-.pdf-entry {display:grid;grid-template-columns:52mm minmax(0,1fr) 18mm 12mm;gap:4mm;align-items:center;height:24mm;border-bottom:1px solid #ccc}
-.pdf-entry b {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.pdf-entry strong {text-align:right}
-.pdf-sheet header h1 {font-size:17pt}
-.pdf-preview {color-scheme:light;color:#171717;font:10pt/1.25 "IBM Plex Sans",sans-serif;zoom:.67}
+.pdf-entry {
+  display: grid;
+  grid-template-columns: 52mm minmax(0, 1fr) 18mm 12mm;
+  gap: 4mm;
+  align-items: center;
+  height: 24mm;
+  border-bottom: 1px solid #ccc;
+}
 
-.pdf-entry svg {height:19mm}
+.pdf-entry b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.pdf-entry strong {
+  text-align: right;
+}
+
+.pdf-entry svg {
+  height: 19mm;
+}
+
+.pdf-preview {
+  color-scheme: light;
+  color: #171717;
+  font: 10pt/1.25 "IBM Plex Sans", sans-serif;
+  zoom: .67;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+}

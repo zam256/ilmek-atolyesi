@@ -40,9 +40,23 @@ export function ExportStudio(){
     if(!pdf)return {pages:[]};
     const projects=booklet?selected.flatMap(id=>all.filter(p=>p.id===id)):[project];
     try{
-      return {pages:patternDocument(projects,{monochrome:mono,fullLength:!length,repeats:length||1},booklet?title.trim()||'Desen kitapçığı':undefined)};
+      return {
+        pages: patternDocument(
+          projects,
+          {
+            monochrome: mono,
+            fullLength: !length,
+            repeats: length || 1,
+            includeArrows: settings.includeArrows,
+            includeGrid: settings.includeGrid,
+            includeLegend: settings.includeLegend,
+            includeYarnGuide: settings.includeYarnGuide,
+          },
+          booklet ? title.trim() || 'Desen kitapçığı' : undefined,
+        ),
+      };
     }catch(e){return {pages:[],error:(e as Error).message}}
-  },[pdf,booklet,selected,all,project,mono,length,title]);
+  },[pdf,booklet,selected,all,project,mono,length,title,settings.includeArrows,settings.includeGrid,settings.includeLegend,settings.includeYarnGuide]);
   const source=useMemo(()=>length?project:calculateFullLengthBraceletPlan(project).fullProject,[project,length]);
   const options=useMemo(()=>({...settings,theme,repeatCount:length||1}),[settings,theme,length]);
   const last=doc.pages.length-1;
@@ -91,7 +105,14 @@ export function ExportStudio(){
         {image3D?<p>Önizlemede bilekliği döndürün ve arka planı seçin. PNG görselinin uzun kenarı 2560 piksel olur.</p>:<>
           <label>Uzunluk<select value={length} onChange={e=>setLength(+e.target.value)}><option value={0}>Tam bilek boyu</option>
             {Array.from({length:12},(_,i)=><option key={i} value={i+1}>{i+1} tekrar</option>)}</select></label>
-          {pdf?<label><input type="checkbox" checked={mono} onChange={e=>setMono(e.target.checked)}/> Siyah beyaz baskı</label>:<>
+          {pdf?<>
+            <h3>PDF içeriği</h3>
+            <label><input type="checkbox" checked={settings.includeArrows} onChange={()=>setSettings({...settings,includeArrows:!settings.includeArrows})}/> Yön okları</label>
+            <label><input type="checkbox" checked={settings.includeGrid} onChange={()=>setSettings({...settings,includeGrid:!settings.includeGrid})}/> Izgara çizgileri</label>
+            <label><input type="checkbox" checked={settings.includeLegend} onChange={()=>setSettings({...settings,includeLegend:!settings.includeLegend})}/> Renk anahtarı</label>
+            <label><input type="checkbox" checked={settings.includeYarnGuide} onChange={()=>setSettings({...settings,includeYarnGuide:!settings.includeYarnGuide})}/> İp ve kesim listesi</label>
+            <label><input type="checkbox" checked={mono} onChange={e=>setMono(e.target.checked)}/> Siyah beyaz baskı</label>
+          </>:<>
             {format==='PNG' && <label>Çözünürlük<select value={settings.scale} onChange={e=>setSettings({...settings,scale:+e.target.value as ExportStaticOptions['scale']})}>
               {[1,2,3,4].map(i=><option key={i} value={i}>{i}×</option>)}</select></label>}
             <label>Arka plan<select value={settings.background} onChange={e=>setSettings({...settings,background:e.target.value as ExportStaticOptions['background']})}>

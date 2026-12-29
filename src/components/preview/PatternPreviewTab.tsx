@@ -126,7 +126,7 @@ export const PatternPreviewTab: React.FC = () => {
   const optimizeNormalLoopInPlace = useProjectStore((s) => s.optimizeNormalLoopInPlace);
   const closeNormalLoop = useProjectStore((s) => s.closeNormalLoop);
 
-  const [viewMode, setViewMode] = useState<PreviewViewMode>('split');
+  const [viewMode, setViewMode] = useState<PreviewViewMode>('weave');
   const [alphaDiagramStyle, setAlphaDiagramStyle] = useState<AlphaDiagramStyle>('knots');
   const repeatCount = getProjectRepeatCount(project);
   const sizing = getProjectSizing(project);
@@ -1506,6 +1506,9 @@ export const PatternPreviewTab: React.FC = () => {
         )}
       </div>
 
+      {viewMode === 'weave' && <div className="flow-tip rounded-xl">
+        Sarı halkadaki düğümü ör. “Düğümü tamamla” ile bir sonraki düğüme geç.
+      </div>}
       {/* Toast Feedback */}
       {toast && (
         <div

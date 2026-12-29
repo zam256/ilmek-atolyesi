@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download, FolderKanban, Sparkles, X } from 'lucide-react';
+import { Lightbulb, Download, FolderKanban, Sparkles, X } from 'lucide-react';
 import { registerThumbnailGenerator, useProjectStore } from './store/useProjectStore';
 import { generateThumbnailDataUrl } from './core/canvasRenderer';
+import { StartPage } from './components/layout/StartPage';
+import './flow.css';
 import { TopBar, type PrimaryWorkspaceId } from './components/layout/TopBar';
 import { GeneratorTab } from './components/generator/GeneratorTab';
 import { PhotoTab } from './components/photo/PhotoTab';
@@ -60,6 +62,7 @@ function WorkspaceOverlayDrawer({
     ? 'Kayıtlı projelerinizi açın, çoğaltın veya yeni şablon başlatın'
     : 'PNG, SVG ve PDF · Tek desen veya desen kitapçığı';
   const returnLabel = {
+    home: 'Desen seçimine dön',
     photo: 'Fotoğrafa Dön',
     generator: 'Desen Üreticiye Dön',
     preview: 'Tam Şablona Dön',
@@ -211,7 +214,7 @@ export function App(): React.ReactElement {
   const errorMessage = useProjectStore((s) => s.errorMessage);
   const clearError = useProjectStore((s) => s.clearError);
 
-  const [lastWorkspace, setLastWorkspace] = useState<PrimaryWorkspaceId>('studio');
+  const [lastWorkspace, setLastWorkspace] = useState<PrimaryWorkspaceId>('home');
 
   const isOverlayOpen = activeTab === 'library' || activeTab === 'export';
   const currentWorkspace: PrimaryWorkspaceId =
@@ -369,7 +372,7 @@ export function App(): React.ReactElement {
 
       <main className="relative min-h-0 flex-1 overflow-hidden">
         {/* Live primary workspace stays mounted while Kütüphane / Dışa Aktar overlays open */}
-        {currentWorkspace === 'studio' ? (
+        {currentWorkspace === 'home' ? <StartPage /> : currentWorkspace === 'studio' ? (
           <StudioTab />
         ) : currentWorkspace === 'preview' ? (
           <PatternPreviewTab />
@@ -391,6 +394,12 @@ export function App(): React.ReactElement {
           />
         )}
       </main>
+      {!isOverlayOpen && (currentWorkspace === 'home' || currentWorkspace === 'studio') &&
+        <footer className="flow-tip"><Lightbulb size={19}/>
+          {currentWorkspace === 'home'
+            ? 'Hazır desenler yeni proje olarak açılır. Kayıtlı bilekliklerini Kütüphane’de bulabilirsin.'
+            : 'Soldan ip rengini seç ve desenini düzenle. Hazır olduğunda “Örmeye başla”ya tıkla.'}
+        </footer>}
     </div>
   );
 }

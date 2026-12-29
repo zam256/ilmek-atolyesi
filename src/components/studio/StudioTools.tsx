@@ -7,11 +7,11 @@ import type {BraceletProject} from '../../types/bracelet';
 import './tools.css';
 
 const names=['Yazıdan bileklik','Akıllı renk değiştirme','Örme hata kontrolü'];
-export function StudioTools(){
+export function StudioTools({ textOnly = false }: { textOnly?: boolean } = {}){
   const dialog=useRef<HTMLDialogElement>(null);
   const [tool,setTool]=useState(-1);
   return <div className="il-tools">
-    {[Type,Replace,ClipboardCheck].map((Icon,i)=><button key={i} onClick={()=>{setTool(i);dialog.current?.showModal()}}>
+    {[Type,Replace,ClipboardCheck].slice(0, textOnly ? 1 : 3).map((Icon,i)=><button key={i} onClick={()=>{setTool(i);dialog.current?.showModal()}}>
       <Icon size={15}/>{names[i]}</button>)}
     <dialog aria-label={names[tool]} ref={dialog} onKeyDown={e=>e.stopPropagation()} onClose={()=>setTool(-1)}>
       <header><h2>{names[tool]}</h2><button aria-label="Kapat" onClick={()=>dialog.current?.close()}><X size={16}/></button></header>

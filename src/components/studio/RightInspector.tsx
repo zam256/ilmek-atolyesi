@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  ChevronLeft,
   ChevronRight,
   Diamond,
   Eye,
@@ -251,7 +250,7 @@ function contrastText(hex: string): string {
   return luma > 0.56 ? '#1F1710' : '#FDFBF4';
 }
 
-export function RightInspector() {
+export function RightInspector({ onClose }: { onClose: () => void }) {
   const project = useProjectStore((s) => s.project);
   const activeColorId = useProjectStore((s) => s.activeColorId);
   const seamlessPreview = useProjectStore((s) => s.seamlessPreview);
@@ -282,7 +281,7 @@ export function RightInspector() {
   const removeSwatch = useProjectStore((s) => s.removeSwatch);
   const applyPresetPalette = useProjectStore((s) => s.applyPresetPalette);
 
-  const [collapsed, setCollapsed] = useState(false);
+
   const [editingSwatchId, setEditingSwatchId] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const selectedPresetId = CURATED_PALETTES.find(preset =>
@@ -388,33 +387,6 @@ export function RightInspector() {
     return 0;
   }, [project.patternType, project.alpha, normalComp]);
 
-  if (collapsed) {
-    return (
-      <div
-        className="relative z-20 flex shrink-0 flex-col items-center border-l py-3"
-        style={{
-          width: '40px',
-          backgroundColor: 'var(--panel)',
-          borderColor: 'var(--border)',
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => setCollapsed(false)}
-          title="Özellikler panelini aç"
-          aria-label="Özellikler panelini aç"
-          className="focus-ring flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border transition-colors hover:bg-[var(--elevated-hover)]"
-          style={{
-            backgroundColor: 'var(--elevated)',
-            borderColor: 'var(--border)',
-          }}
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-      </div>
-    );
-  }
-
   return (
     <aside
       aria-label="Özellikler denetçisi"
@@ -433,13 +405,13 @@ export function RightInspector() {
           className="font-display text-xs font-semibold tracking-wider uppercase"
           style={{ color: 'var(--text-bright)' }}
         >
-          Özellikler
+          Ayarlar ve araçlar
         </h2>
         <button
           type="button"
-          onClick={() => setCollapsed(true)}
-          title="Paneli gizle"
-          aria-label="Paneli gizle"
+          onClick={onClose}
+          title="İp renklerine dön"
+          aria-label="İp renklerine dön"
           className="focus-ring flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-[var(--elevated-hover)]"
           style={{ color: 'var(--muted)' }}
         >

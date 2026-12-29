@@ -496,7 +496,7 @@ export const useProjectStore = create<ProjectStoreState>()(
         isDirty: false,
         saveStatus: 'saved',
         theme: readInitialTheme(),
-        activeTab: 'studio',
+        activeTab: 'home',
         alphaTool: 'pen',
         normalTool: 'rotate',
         normalEditorStyle: 'pixels',

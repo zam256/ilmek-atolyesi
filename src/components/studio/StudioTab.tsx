@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useProjectStore } from '../../store/useProjectStore';
+import { Check, SlidersHorizontal } from 'lucide-react';
+import { ProjectBar } from '../layout/TopBar';
+import { StudioTools } from './StudioTools';
 import { LeftToolbar } from './LeftToolbar';
 import { TopStringBar } from './TopStringBar';
 import { StudioCanvas, type StudioCanvasHandle } from './StudioCanvas';
@@ -9,6 +12,10 @@ import { RightInspector } from './RightInspector';
 export function StudioTab() {
   const patternType = useProjectStore((s) => s.project.patternType);
   const showLivePreview = useProjectStore((s) => s.showLivePreview);
+  const [settings, setSettings] = useState(false);
+  const palette = useProjectStore(s => s.project.palette);
+  const active = useProjectStore(s => s.activeColorId);
+  const select = useProjectStore(s => s.setActiveColorId);
   const canvasRef = useRef<StudioCanvasHandle>(null);
   const didMountRef = useRef(false);
 
@@ -35,12 +42,26 @@ export function StudioTab() {
       canvasRef.current?.fitView();
     });
     return () => cancelAnimationFrame(id);
-  }, [showLivePreview]);
+  }, [showLivePreview, settings]);
 
   return (
-    <div className="flex h-full min-h-0 flex-1 overflow-hidden">
+    <div className="flow-editor">
+      {settings ? <RightInspector onClose={() => setSettings(false)} /> :
+        <aside className="thread-list">
+          <h2>İp renkleri</h2>
+          <div className="thread-options">
+            {palette.map(color => <button key={color.id} aria-pressed={active === color.id}
+              onClick={() => select(color.id)} title={color.name + ' · ' + color.hex}>
+              <i style={{background:color.hex}}/><span className="truncate">{color.name}</span>
+              {active === color.id && <Check size={16} className="ml-auto shrink-0"/>}
+            </button>)}
+          </div>
+          <StudioTools />
+          <button className="flow-btn" onClick={() => setSettings(true)}><SlidersHorizontal size={16}/>Desen ayarları</button>
+        </aside>}
       {/* Main workspace column */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="drawing-area flex min-w-0 flex-1 flex-col overflow-hidden">
+        <ProjectBar />
         {patternType === 'normal' && (
           <TopStringBar onHoverString={handleHoverString} />
         )}
@@ -58,8 +79,7 @@ export function StudioTab() {
       {/* Inline live realistic bracelet preview */}
       {showLivePreview && <LivePreviewPanel />}
 
-      {/* Collapsible right inspector */}
-      <RightInspector />
+
     </div>
   );
 }

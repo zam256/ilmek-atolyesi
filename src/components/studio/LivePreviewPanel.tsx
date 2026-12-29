@@ -54,7 +54,7 @@ export function LivePreviewPanel() {
   const setActiveTab = useProjectStore((s) => s.setActiveTab);
   const setRepeatCount = useProjectStore((s) => s.setRepeatCount);
 
-  const [mode, setMode] = useState<LivePreviewMode>('both');
+  const [mode, setMode] = useState<LivePreviewMode>('bracelet');
   const repeatCount = getProjectRepeatCount(project);
   const [showTassels, setShowTassels] = useState(true);
 
@@ -304,7 +304,7 @@ export function LivePreviewPanel() {
             className="font-display truncate text-xs font-semibold tracking-wide uppercase"
             style={{ color: 'var(--text-bright)' }}
           >
-            Canlı Önizleme
+            Bilekliğin
           </h2>
         </div>
         <button
@@ -643,21 +643,11 @@ export function LivePreviewPanel() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('preview')}
-          className="focus-ring flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:brightness-110"
-          style={{
-            backgroundColor: 'var(--petrol)',
-            borderColor: 'var(--petrol-border)',
-            color: 'var(--petrol-text-on)',
-          }}
-        >
-          <span>Tam Şablon</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </button>
       </div>
       </>}
+      <button type="button" onClick={() => setActiveTab('preview')} className="weave-start">
+        Örmeye başla <ArrowRight size={17}/>
+      </button>
     </aside>
   );
 }

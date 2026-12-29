@@ -1,0 +1,98 @@
+[data-theme="dark"] {
+  --bg:#171918; --bg-subtle:#1a1d1c; --panel:#222422; --canvas-bg:#191c1b;
+  --elevated:#303330; --elevated-hover:#393d39; --glass-bg:#222422ed;
+  --text:#f5f0e5; --muted:#bcbab4; --muted-soft:#a19e98;
+  --amber:#ffbc57; --amber-text:#ffbc57; --petrol-ink:#8ed7c7; --petrol-surface:#153b38;
+}
+.flow-header,.flow-header nav,.flow-header nav button,.brand,.flow-btn,.flow-tip,.project-bar,
+.project-bar button,.thread-options button,.weave-start,.sample-grid b,.create-options {
+  display:flex; align-items:center; gap:9px;
+}
+.flow-header {
+  flex:none; min-height:66px; padding:0 1.6vw; justify-content:space-between;
+  background:var(--panel); border-bottom:1px solid var(--border);
+}
+.flow-header button,.start-page button,.flow-editor button {cursor:pointer}
+.flow-header button:disabled,.flow-editor button:disabled {cursor:default; opacity:.45}
+.brand {font:700 19px var(--font-display);white-space:nowrap}
+.brand svg {width:36px;height:36px;padding:6px;border-radius:10px;background:var(--petrol-surface);color:var(--amber-text)}
+.flow-header nav button {padding:9px 4px;color:var(--muted);font-weight:600;font-size:15px}
+.flow-header nav b {display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--elevated)}
+.flow-header nav button[aria-current],.flow-header nav button:hover {color:var(--amber-text)}
+.flow-header nav button[aria-current] b,.weave-start,.sample-grid button:first-child b,.sample-grid button:hover b {
+  color:var(--amber-ink); background:var(--amber);
+}
+.flow-header nav button>svg {margin-left:1.5vw;color:var(--muted-soft)}
+.flow-header nav b:has(svg) {color:var(--petrol-ink);background:var(--petrol-surface)}
+.flow-btn,.project-bar button,.project-bar select,.create-options .il-tools>button {
+  background:var(--elevated);border:1px solid var(--border-strong);border-radius:9px;
+  padding:8px 11px;font-size:13px;font-weight:600;white-space:nowrap;justify-content:center;
+}
+.flow-btn:hover,.project-bar button:hover,.create-options .il-tools>button:hover {border-color:var(--amber);background:var(--elevated-hover)}
+.flow-tip {flex:none;padding:12px 2vw;background:var(--petrol-surface);font-size:15px;font-weight:500;gap:15px}
+.flow-tip svg,.create-options svg {color:var(--petrol-ink)}
+.start-scroll {height:100%;overflow:auto;display:flex;padding:28px 4vw}
+.start-page {width:min(100%,1280px);margin:auto}
+.start-page h1 {font:700 clamp(26px,2.5vw,38px) var(--font-display);letter-spacing:-.03em}
+.start-page p {color:var(--muted);margin-top:7px;font-size:16px}
+.resume {max-width:33%;padding:12px 16px;color:var(--petrol-ink)}
+.resume svg {flex:none}
+.sample-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6vw;margin:clamp(18px,3vh,36px) 0}
+.sample-grid button,.flow-editor>aside,.drawing-area {
+  border-radius:17px;border:1px solid var(--border-strong);background:var(--panel);overflow:hidden;
+}
+.sample-grid button {padding:clamp(12px,1.2vw,20px);text-align:left;transition:border-color .2s}
+.sample-grid button:first-child,.sample-grid button:hover {border-color:var(--amber)}
+.sample-grid canvas {width:100%;background:#151917;border-radius:11px}
+.sample-grid strong {display:block;margin:16px 4px 3px;font:700 21px var(--font-display)}
+.sample-grid span {color:var(--muted);font-size:14px;margin-left:4px}
+.sample-grid b,.weave-start {justify-content:center;font-size:16px;padding:12px;border-radius:10px;font-weight:600}
+.sample-grid b {margin-top:14px;background:var(--elevated)}
+.start-page h2,.thread-list h2 {font:700 19px var(--font-display)}
+.create-options {margin-top:13px;flex-wrap:wrap}
+.create-options svg {width:17px;height:17px}
+.create-options .flow-btn,.create-options .il-tools>button {padding:12px 16px;font-size:14px}
+.flow-editor {height:100%;display:flex;gap:12px;padding:14px}
+.thread-list {display:flex;flex-direction:column;width:clamp(200px,17vw,260px);padding:14px;gap:12px}
+.thread-list h2 {margin:4px 6px}
+.thread-options {flex:1;overflow:auto;min-height:0}
+.thread-options button {width:100%;padding:10px 8px;font-size:14px;font-weight:600;border:1px solid transparent;border-radius:10px}
+.thread-options i {width:29px;height:29px;border-radius:50%;border:1px solid #ffffff38;flex:none}
+.thread-options button:hover {background:var(--elevated)}
+.thread-options button[aria-pressed=true] {color:var(--amber-text);border-color:var(--amber);background:var(--amber-surface)}
+.thread-list .flow-btn {padding:11px}
+.project-bar {padding:11px;border-bottom:1px solid var(--border);gap:6px;flex-wrap:wrap}
+.project-bar input {font:700 18px var(--font-display);min-width:105px;flex:1;border-radius:6px;padding:4px}
+.project-bar input:hover {background:var(--elevated)}
+.project-bar button,.project-bar select {font-size:12px;padding:7px;gap:5px;min-height:32px}
+.project-bar svg {width:15px;height:15px}
+.flow-editor>aside[aria-label="Canlı bileklik önizlemesi"] {width:clamp(248px,22vw,360px)}
+.flow-editor>aside[aria-label="Canlı bileklik önizlemesi"] h2 {font-size:17px;text-transform:none;letter-spacing:normal}
+.weave-start {margin:0 12px 12px;flex:none}
+.weave-start:hover {filter:brightness(1.08)}
+section[aria-label="Canlı örme"] {grid-template-columns:minmax(0,1fr) clamp(310px,27vw,440px)}
+section[aria-label="Canlı örme"] aside {padding:clamp(15px,1.6vw,28px)}
+@media(max-width:1250px){
+  .flow-header {padding:0 10px;min-height:56px}
+  .flow-header nav,.flow-header nav button {gap:5px;font-size:13px}
+  .flow-header nav button>svg {margin-left:4px}
+  .flow-header .flow-btn {padding:7px;gap:5px;font-size:12px}
+  .brand {font-size:16px}
+  .flow-editor {padding:8px;gap:8px}
+  .thread-list {padding:10px}
+  .flow-tip {font-size:13px;padding:9px 16px}
+}
+@media(max-height:760px){
+  .sample-grid strong {margin-top:10px}
+  .sample-grid canvas {max-height:25vh;object-fit:contain}
+  .start-scroll {padding-block:16px}
+  .flow-tip {padding-block:8px}
+  section[aria-label="Canlı örme"] aside {gap:9px;padding:12px}
+}
+@media(max-width:960px){
+  .flow-header {flex-wrap:wrap;padding:6px 10px}
+  .flow-header nav {order:3;width:100%;justify-content:center}
+  .sample-grid {grid-template-columns:repeat(auto-fit,minmax(235px,1fr))}
+  .flow-editor {overflow:auto}
+  .drawing-area {min-width:390px}
+}

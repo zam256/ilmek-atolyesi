@@ -4,7 +4,7 @@ export type NormalKnotType = 'FK' | 'BK' | 'FBK' | 'BFK';
 
 export type ThemeMode = 'dark' | 'light';
 
-export type StudioTabId = 'studio' | 'photo' | 'generator' | 'preview' | 'sizing' | 'library' | 'export';
+export type StudioTabId = 'home' | 'studio' | 'photo' | 'generator' | 'preview' | 'sizing' | 'library' | 'export';
 
 export type AlphaTool = 'pen' | 'eraser' | 'fill' | 'eyedropper' | 'pan';
 

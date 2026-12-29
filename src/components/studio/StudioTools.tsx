@@ -33,6 +33,8 @@ function Tool({tool,close}:{tool:number;close:()=>void}){
   const [ink,setInk]=useState('#FFE3A0');
   const [from,setFrom]=useState(active || p.palette[0].id);
   const [to,setTo]=useState(p.palette.find(c=>c.id!==from)?.id || from);
+  const [custom,setCustom]=useState(false);
+  const [hex,setHex]=useState('#C74846');
   const [swap,setSwap]=useState(false);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
@@ -47,12 +49,13 @@ function Tool({tool,close}:{tool:number;close:()=>void}){
         return {project};
       }
       if(tool===1){
+        if(custom)return {project:{...p,palette:p.palette.map(c=>c.id===from?{...c,hex}:c)}};
         if(from===to)throw Error('İki farklı renk seçin.');
         return {project:changeColors(structuredClone(p),from,to,swap)};
       }
       return {project:p};
     }catch(e){return {error:(e as Error).message}}
-  },[p,tool,text,scale,margin,spacing,bg,ink,from,to,swap]);
+  },[p,tool,custom,hex,text,scale,margin,spacing,bg,ink,from,to,swap]);
   useEffect(()=>{
     const ctx=canvas.current?.getContext('2d');
     if(!ctx)return;
@@ -88,9 +91,10 @@ function Tool({tool,close}:{tool:number;close:()=>void}){
         <label>Zemin<input type="color" value={bg} onChange={e=>setBg(e.target.value)}/></label>
         <label>Yazı<input type="color" value={ink} onChange={e=>setInk(e.target.value)}/></label>
       </div></>:<>
-      <div className="il-line">{colorChoice('Mevcut renk',from,setFrom)}{colorChoice('Yeni renk',to,setTo)}</div>
-      <label><input type="checkbox" checked={swap} onChange={e=>setSwap(e.target.checked)}/> İki rengi takas et</label>
-      <p>{count(from)}{swap?' + '+count(to):''} {p.patternType==='alpha'?'hücre · Çözgü rengi de eşleşiyorsa değişir.':'başlangıç ipi · Bu iplerin oluşturduğu tüm düğümler güncellenir.'}</p>
+      <div className="il-line">{colorChoice('Mevcut renk',from,setFrom)}{custom?<label>Yeni renk · {hex}<input type="color" value={hex} onChange={e=>setHex(e.target.value.toUpperCase())}/></label>:colorChoice('Yeni renk',to,setTo)}</div>
+      <label><input type="checkbox" checked={custom} onChange={e=>setCustom(e.target.checked)}/> Palet rengini özel bir tonla değiştir</label>
+      {!custom && <label><input type="checkbox" checked={swap} onChange={e=>setSwap(e.target.checked)}/> İki rengi takas et</label>}
+      <p>{count(from)}{swap&&!custom?' + '+count(to):''} {p.patternType==='alpha'?'hücre · Çözgü rengi de eşleşiyorsa değişir.':'başlangıç ipi · Bu iplerin oluşturduğu tüm düğümler güncellenir.'}</p>
     </>}
     <canvas ref={canvas} width={1000} height={260}/>
     {tool===0 && result.project && <p>Alpha · {result.project.alpha!.cols} ip · {result.project.alpha!.rows} sıra · Yazı bileklik boyunca okunur.</p>}
@@ -100,6 +104,7 @@ function Tool({tool,close}:{tool:number;close:()=>void}){
       setBusy(true);
       try{
         if(tool===0) await store.createNewProject('alpha',result.project.title,result.project);
+        else if(custom)store.updateSwatch(from,{name:hex,hex,code:undefined});
         else store.replaceColors(from,to,swap);
         close();
       }catch{setError('İşlem tamamlanamadı.');setBusy(false)}

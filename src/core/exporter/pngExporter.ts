@@ -565,6 +565,9 @@ export const exportHighResPng: ExportHighResPngFn = async (
 
   const pixelWidth = Math.round(logicalWidth * scale);
   const pixelHeight = Math.round(logicalHeight * scale);
+  if (pixelWidth > 32767 || pixelHeight > 32767 || pixelWidth * pixelHeight > 100000000) {
+    throw new Error("Görsel çok büyük. Çözünürlüğü veya tekrar sayısını azaltın.");
+  }
 
   const canvas = document.createElement('canvas');
   canvas.width = pixelWidth;

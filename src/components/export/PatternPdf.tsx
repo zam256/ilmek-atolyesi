@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { createContext, useContext } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { computeNormalPattern } from '../../core/normalEngine';
@@ -14,6 +14,30 @@ interface PrintOptions {
   repeats: number;
   fullLength: boolean;
   monochrome: boolean;
+}
+
+const Page = createContext('');
+function PageNumber(){return <b>{useContext(Page)}</b>}
+
+function MiniPattern({project,mono}:{project:BraceletProject;mono:boolean}){
+  const paths=new Map<string,string>();
+  const draw=(x:number,y:number,hex:string,shape:string)=>{
+    paths.set(hex,(paths.get(hex)??'')+'M'+x+' '+y+shape);
+  };
+  let rows=0, width=0;
+  if(project.patternType==='alpha' && project.alpha){
+    const a=project.alpha;
+    rows=a.rows; width=a.cols;
+    const colors=new Map(project.palette.map(c=>[c.id,c.hex]));
+    a.grid.forEach((r,i)=>r.forEach((id,j)=>draw(i,width-j-1,colors.get(id)??'#888','h1v1h-1z')));
+  }else if(project.normal){
+    const n=computeNormalPattern(project.normal,project.palette);
+    rows=n.rows+1; width=n.stringCount;
+    n.knots.forEach(row=>row.forEach(k=>draw(k.row,width-k.leftCol-1,k.winnerHex,'l1 -1 1 1 -1 1z')));
+  }
+  return <svg width="100%" height="100%" viewBox={'0 0 '+rows+' '+width} style={{filter:mono?'grayscale(1)':undefined}}>
+    {[...paths].map(([hex,d])=><path key={hex} fill={hex} d={d}/>)}
+  </svg>;
 }
 
 function decimal(value: number) {
@@ -149,7 +173,7 @@ function printSheets(plan: FullLengthBraceletPlan, options: PrintOptions) {
       {content}
       <footer>
         <span>{index === 0 ? 'İp miktarları tahminidir. Örme sıklığına göre değişebilir.' : fullProject.title}</span>
-        <b>{index + 1} / {pages.length}</b>
+        <PageNumber/>
       </footer>
     </article>
   ));
@@ -162,7 +186,7 @@ export function patternDocument(projects: BraceletProject[], options: Omit<Print
   });
   const pages:React.ReactNode[]=[];
   if(title){
-    const perSheet=18;
+    const perSheet=8;
     const count=Math.ceil(sections.length/perSheet);
     let start=count+1;
     for(let i=0;i<count;i++){
@@ -172,15 +196,14 @@ export function patternDocument(projects: BraceletProject[], options: Omit<Print
         {sections.slice(i*perSheet,(i+1)*perSheet).map(({project,pages},j)=>{
           const page=start;
           start+=pages.length;
-          return <div key={project.id} className="pdf-entry"><b>{i*perSheet+j+1}. {project.title}</b><span>{project.patternType==='alpha'?'Alpha':'Normal'}</span><strong>{page}</strong></div>
+          return <div key={project.id} className="pdf-entry"><MiniPattern project={project} mono={options.monochrome}/><b>{i*perSheet+j+1}. {project.title}</b><span>{project.patternType==='alpha'?'Alpha':'Normal'}</span><strong>{page}</strong></div>
         })}
+        <footer><span>{title}</span><PageNumber/></footer>
       </article>);
     }
   }
-  for(const section of sections) section.pages.forEach((page,i)=>{
-    pages.push(<Fragment key={section.project.id+'-'+i}>{page}</Fragment>);
-  });
-  return pages;
+  for(const section of sections) pages.push(...section.pages);
+  return pages.map((page,i)=><Page.Provider key={i} value={(i+1)+' / '+pages.length}>{page}</Page.Provider>);
 }
 
 export async function exportPatternPdf(pages:React.ReactNode[], title:string) {

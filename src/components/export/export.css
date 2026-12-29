@@ -13,7 +13,7 @@
 .out-row,.out-item,.out-stage>header {display:flex;align-items:center;gap:6px}
 .out-row button {flex:1}
 .out button:disabled {opacity:.45;cursor:default}
-.out-side button[aria-pressed=true],.out-side button:hover:not(:disabled),.out-stage>header button:hover {border-color:var(--border-amber);color:var(--amber-text);background:var(--amber-surface)}
+.out-side button[aria-pressed=true] {border-color:var(--border-amber);color:var(--amber-text);background:var(--amber-surface)}
 .out-item label {flex:1;min-width:0;overflow-wrap:anywhere}
 .out-item button {padding:5px}
 .out-side footer {padding:16px 20px;border-top:1px solid var(--border)}
@@ -29,3 +29,6 @@
 .out-stage .b3[open][data-wide=false] {flex-direction:row}
 .out-stage .b3-controls {width:204px}
 @media(max-height:820px){.out-canvas[data-zoom=false] .pdf-preview {zoom:.45}}
+.out-side button:hover:not(:disabled),.out-stage>header button:hover {border-color:var(--amber);filter:brightness(1.1)}
+.out-canvas {container-type:size}
+.out-canvas[data-zoom=false] .pdf-preview {zoom:clamp(.25,min(calc(100cqh / 1120px),calc(100cqw / 795px)),1)}

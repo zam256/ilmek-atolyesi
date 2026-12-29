@@ -11,6 +11,16 @@
 - **Dışa Aktarım:** Yüksek çözünürlüklü PNG (`1x–4x`), vektörel SVG ve A4 PDF (tek desen veya kitapçık).
 - **Çevrimdışı Masaüstü (Electron):** Portsuz `app://ilmek-atolyesi` protokolü, gömülü `@fontsource` fontları, pencere durumu hafızası ve yerel **Kaydet** iletişim kutusu.
 
+## Desen araçları
+
+Stüdyo’da Özellikler panelinin üst kısmında üç araç bulunur.
+
+- **Yazıdan bileklik** Türkçe büyük harfler, sayılar ve küçük sembollerle 120 sıraya kadar yeni bir Alpha projesi oluşturur.
+- **Akıllı renk değiştirme** paletten başka bir renk seçer, iki rengi takas eder veya özel bir ton uygular. Normal şablonda düğüm yönleri korunur.
+- **Örme hata kontrolü** şablon yapısını, ip renklerini ve tekrar uyumunu inceler.
+
+Dosya kaydetmek için **Dışa Aktar** (5) kullanılır. 3B görseller PNG bölümündedir. PDF → Desen kitapçığı ile projeleri seçip sıralayabilir, içindekiler ve örme çizelgeleriyle birlikte kaydedebilirsiniz.
+
 ## Geliştirme ve Masaüstü Komutları
 
 ```bash
